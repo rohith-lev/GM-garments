@@ -1,0 +1,77 @@
+import { NextResponse } from "next/server";
+import { ZodError } from "zod";
+
+import { AppError, RateLimitError } from "@/lib/utils/errors";
+
+type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+export type ApiSuccess<T> = {
+  ok: true;
+  data: T;
+};
+
+export type ApiFailure = {
+  ok: false;
+  error: {
+    code: string;
+    message: string;
+    fields?: Record<string, string[]>;
+  };
+};
+
+export function apiSuccess<T>(data: T, status = 200) {
+  return NextResponse.json<ApiSuccess<T>>({ ok: true, data }, { status });
+}
+
+export function apiFailure(
+  status: number,
+  code: string,
+  message: string,
+  fields?: Record<string, string[]>,
+  headers?: HeadersInit,
+) {
+  return NextResponse.json<ApiFailure>(
+    { ok: false, error: { code, message, ...(fields ? { fields } : {}) } },
+    { status, headers },
+  );
+}
+
+export function handleApiError(error: unknown) {
+  if (error instanceof RateLimitError) {
+    return apiFailure(429, error.code, error.message, undefined, {
+      "Retry-After": String(error.retryAfterSeconds),
+    });
+  }
+
+  if (error instanceof AppError) {
+    return apiFailure(error.status, error.code, error.message, error.fieldErrors);
+  }
+
+  if (error instanceof ZodError) {
+    return apiFailure(
+      422,
+      "VALIDATION_ERROR",
+      "Please check the highlighted fields.",
+      error.flatten().fieldErrors as Record<string, string[]>,
+    );
+  }
+
+  console.error("Unhandled API error", error);
+  return apiFailure(500, "INTERNAL_ERROR", "Something went wrong. Please try again.");
+}
+
+export async function readJson(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    throw new AppError(400, "INVALID_JSON", "Request body must be valid JSON.");
+  }
+}
+
+export type { JsonValue };

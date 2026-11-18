@@ -1,0 +1,194 @@
+import "server-only";
+
+import { randomInt } from "node:crypto";
+import type { User } from "@prisma/client";
+
+import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { hmac, safeEqual } from "@/lib/utils/crypto";
+import { AppError, RateLimitError } from "@/lib/utils/errors";
+import { deliverOtp } from "@/lib/auth/otp-delivery";
+import { isDevOtpCodeExposed } from "@/lib/auth/identifier";
+import type { NormalizedIdentifier } from "@/lib/auth/identifier";
+
+const OTP_TTL_MS = 5 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_MS = 30 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+
+type RequestOtpContext = {
+  ip: string | null;
+  ipHash: string | null;
+};
+
+export async function requestOtp(
+  recipient: NormalizedIdentifier,
+  context: RequestOtpContext,
+): Promise<{ expiresAt: Date; devCode?: string }> {
+  await consumeRateLimit({
+    key: `otp:request:identifier:${recipient.identifier}`,
+    limit: 5,
+    windowSeconds: 15 * 60,
+  });
+
+  if (context.ip) {
+    await consumeRateLimit({
+      key: `otp:request:ip:${context.ipHash ?? context.ip}`,
+      limit: 20,
+      windowSeconds: 15 * 60,
+    });
+  }
+
+  const existing = await prisma.otpCode.findFirst({
+    where: {
+      identifier: recipient.identifier,
+      purpose: "LOGIN",
+      consumedAt: null,
+      createdAt: { gt: new Date(Date.now() - OTP_RESEND_COOLDOWN_MS) },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (existing) {
+    throw new RateLimitError(
+      Math.max(1, Math.ceil((existing.createdAt.getTime() + OTP_RESEND_COOLDOWN_MS - Date.now()) / 1000)),
+    );
+  }
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const codeHash = hmac(code, env.OTP_SECRET);
+  const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+  await prisma.$transaction([
+    prisma.otpCode.updateMany({
+      where: {
+        identifier: recipient.identifier,
+        purpose: "LOGIN",
+        consumedAt: null,
+      },
+      data: { consumedAt: new Date() },
+    }),
+    prisma.otpCode.create({
+      data: {
+        identifier: recipient.identifier,
+        channel: recipient.channel,
+        purpose: "LOGIN",
+        codeHash,
+        expiresAt,
+        ipHash: context.ipHash,
+      },
+    }),
+  ]);
+
+  await deliverOtp({
+    identifier: recipient.identifier,
+    channel: recipient.channel,
+    code,
+  });
+
+  return {
+    expiresAt,
+    ...(isDevOtpCodeExposed() ? { devCode: code } : {}),
+  };
+}
+
+type VerifyOtpResult = {
+  user: User;
+  isNewUser: boolean;
+};
+
+export async function verifyOtp(
+  recipient: NormalizedIdentifier,
+  code: string,
+  context: RequestOtpContext,
+): Promise<VerifyOtpResult> {
+  await consumeRateLimit({
+    key: `otp:verify:identifier:${recipient.identifier}`,
+    limit: 10,
+    windowSeconds: 15 * 60,
+  });
+
+  if (context.ip) {
+    await consumeRateLimit({
+      key: `otp:verify:ip:${context.ipHash ?? context.ip}`,
+      limit: 30,
+      windowSeconds: 15 * 60,
+    });
+  }
+
+  const otp = await prisma.otpCode.findFirst({
+    where: {
+      identifier: recipient.identifier,
+      purpose: "LOGIN",
+      consumedAt: null,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (!otp) {
+    throw new AppError(422, "OTP_NOT_FOUND", "Request a new verification code.");
+  }
+
+  if (otp.expiresAt <= new Date()) {
+    throw new AppError(422, "OTP_EXPIRED", "This code has expired. Request a new one.");
+  }
+
+  if (otp.attempts >= OTP_MAX_ATTEMPTS) {
+    throw new AppError(429, "OTP_LOCKED", "Too many incorrect attempts. Request a new code.");
+  }
+
+  const candidateHash = hmac(code, env.OTP_SECRET);
+  if (!safeEqual(candidateHash, otp.codeHash)) {
+    await prisma.otpCode.update({
+      where: { id: otp.id },
+      data: { attempts: { increment: 1 } },
+    });
+    throw new AppError(422, "OTP_INVALID", "That code is incorrect.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const consumed = await tx.otpCode.updateMany({
+      where: { id: otp.id, consumedAt: null },
+      data: { consumedAt: new Date() },
+    });
+
+    if (consumed.count !== 1) {
+      throw new AppError(409, "OTP_USED", "This code has already been used.");
+    }
+
+    const where =
+      recipient.channel === "EMAIL"
+        ? { email: recipient.identifier }
+        : { phone: recipient.identifier };
+
+    let user = await tx.user.findFirst({ where });
+    let isNewUser = false;
+
+    if (!user) {
+      isNewUser = true;
+      user = await tx.user.create({
+        data: {
+          ...where,
+          role: "CUSTOMER",
+          ...(recipient.channel === "EMAIL"
+            ? { emailVerifiedAt: new Date() }
+            : { phoneVerifiedAt: new Date() }),
+        },
+      });
+    } else {
+      if (!user.isActive) {
+        throw new AppError(403, "ACCOUNT_DISABLED", "This account is disabled.");
+      }
+
+      user = await tx.user.update({
+        where: { id: user.id },
+        data:
+          recipient.channel === "EMAIL"
+            ? { emailVerifiedAt: user.emailVerifiedAt ?? new Date() }
+            : { phoneVerifiedAt: user.phoneVerifiedAt ?? new Date() },
+      });
+    }
+
+    return { user, isNewUser };
+  });
+}
