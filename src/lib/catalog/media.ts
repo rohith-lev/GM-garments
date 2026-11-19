@@ -21,11 +21,19 @@ export function imageUrl(
   options: { alt?: boolean } = {},
 ): string {
   if (!publicId) return options.alt ? PLACEHOLDER_ALT : PLACEHOLDER;
+  if (publicId.startsWith("/api/")) return publicId;
+  if (publicId.startsWith("db:")) return `/api/images/${publicId.slice(3)}`;
   if (publicId.startsWith("local:")) return publicId.slice("local:".length);
-  if (!cloudinaryConfig.cloudName) return PLACEHOLDER;
+  if (publicId.startsWith("data:")) return publicId;
+  if (publicId.startsWith("http://") || publicId.startsWith("https://")) return publicId;
+  if (publicId.startsWith("img_")) return `/api/images/${publicId}`;
 
-  const transform = `f_auto,q_auto,c_fill,w_${width},dpr_auto`;
-  return `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${transform}/${publicId}`;
+  if (cloudinaryConfig.cloudName && cloudinaryConfig.cloudName !== "gm-garments-test") {
+    const transform = `f_auto,q_auto,c_fill,w_${width},dpr_auto`;
+    return `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${transform}/${publicId}`;
+  }
+
+  return `/api/images/${publicId}`;
 }
 
 export type SignedUpload = {

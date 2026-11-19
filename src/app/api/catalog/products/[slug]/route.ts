@@ -3,6 +3,7 @@ import { apiSuccess, handleApiError } from "@/lib/utils/api";
 import { NotFoundError } from "@/lib/utils/errors";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET(
   _request: Request,

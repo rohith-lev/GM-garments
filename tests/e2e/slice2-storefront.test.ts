@@ -78,4 +78,22 @@ describe("Slice 2: Flipkart Storefront Discovery, Navigation & PDP Suite", () =>
     const location = res.headers.get("location");
     assert.ok(location?.includes("/products?category=footwear"), `Expected location header to contain /products?category=footwear, got ${location}`);
   });
+
+  it("delivers buffered product images directly from PostgreSQL binary storage", async () => {
+    // 1. Fetch products to get a real image URL
+    const productsRes = await fetch(`${BASE_URL}/api/catalog/products?perPage=1`);
+    assert.equal(productsRes.status, 200);
+    const productsJson = (await productsRes.json()) as { ok: boolean; data: { items: Array<{ imageUrl: string }> } };
+    const imageUrl = productsJson.data.items[0]?.imageUrl;
+    assert.ok(imageUrl, "Product must have an imageUrl");
+    assert.ok(imageUrl.startsWith("/api/images/"), `imageUrl must start with /api/images/, got ${imageUrl}`);
+
+    // 2. Fetch the buffered image directly
+    const imgRes = await fetch(`${BASE_URL}${imageUrl}`);
+    assert.equal(imgRes.status, 200);
+    assert.equal(imgRes.headers.get("content-type"), "image/webp");
+    assert.ok(imgRes.headers.get("cache-control")?.includes("max-age=31536000"));
+    const arrayBuffer = await imgRes.arrayBuffer();
+    assert.ok(arrayBuffer.byteLength > 500, "Image buffer must contain genuine WebP binary bytes");
+  });
 });

@@ -374,6 +374,8 @@ model ProductImage {
   format       String         @default("webp")
   width        Int
   height       Int
+  data         Bytes?
+  mimeType     String?        @default("image/webp")
   blurDataUrl  String?
   dominantHex  String?
   altText      String
