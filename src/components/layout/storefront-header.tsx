@@ -151,11 +151,11 @@ export function StorefrontHeader() {
               <div className="hidden sm:flex items-center">
                 <Image
                   src="/brand/gm-logo-full.png"
-                  alt="GM GARMENTS - One Stop For Surplus Garments - Tirupur"
-                  width={220}
-                  height={56}
+                  alt="GM GARMENTS - Wholesale Textile & Garment Solutions - Tirupur"
+                  width={240}
+                  height={58}
                   priority
-                  className="h-10 md:h-11 w-auto object-contain"
+                  className="h-11 md:h-12 w-auto object-contain"
                 />
               </div>
               {/* Mobile Mark & Initials */}
@@ -164,16 +164,16 @@ export function StorefrontHeader() {
                   src="/brand/gm-symbol.png"
                   alt="GM Garments"
                   width={60}
-                  height={30}
+                  height={40}
                   priority
-                  className="h-7 w-auto object-contain"
+                  className="h-8 w-auto object-contain"
                 />
                 <div className="flex flex-col">
-                  <span className="text-[11px] font-black tracking-wider text-white uppercase leading-none">
+                  <span className="text-[12px] font-black tracking-wider text-white uppercase leading-none font-serif">
                     GM GARMENTS
                   </span>
                   <span className="text-[8px] font-bold text-gold tracking-tight">
-                    Tirupur Surplus
+                    Wholesale &amp; Retail • Tirupur
                   </span>
                 </div>
               </div>

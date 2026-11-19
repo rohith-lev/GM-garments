@@ -9,11 +9,11 @@ import { appUrl } from "@/lib/env";
 export const metadata: Metadata = {
   metadataBase: appUrl,
   title: {
-    default: "GM Garments | One Stop For Surplus Garments - Tirupur",
+    default: "GM Garments | Wholesale Textile & Garment Solutions - Tirupur",
     template: "%s | GM Garments - Tirupur",
   },
   description:
-    "GM Garments - One Stop For Surplus Garments - Tirupur. Authentic export surplus clothing, footwear, activewear, yoga mats, and bags directly from Tirupur textile mills.",
+    "GM Garments - Wholesale Textile & Garment Solutions, Tirupur. Wholesale & Retail export garments, surplus apparel, activewear, and textile solutions directly from Tirupur mills.",
   applicationName: "GM Garments",
   icons: {
     icon: "/brand/gm-symbol.png",

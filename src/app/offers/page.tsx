@@ -122,3 +122,4 @@ export default async function OffersPage() {
     </div>
   );
 }
+

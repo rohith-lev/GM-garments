@@ -58,14 +58,14 @@ export function StorefrontFooter() {
             <Link href="/" className="inline-block" aria-label="GM Garments home">
               <Image
                 src="/brand/gm-logo-full.png"
-                alt="GM GARMENTS - One Stop For Surplus Garments - Tirupur"
+                alt="GM GARMENTS - Wholesale Textile & Garment Solutions - Tirupur"
                 width={240}
                 height={60}
                 className="h-11 w-auto object-contain"
               />
             </Link>
             <p className="max-w-md text-xs leading-relaxed text-white/70">
-              <strong className="text-white">GM Garments</strong> is your premier hub for authentic export surplus clothing, activewear, footwear, bags, and lifestyle essentials, sourced directly from Tirupur&apos;s renowned textile manufacturing mills. Premium quality fabrics at unbeatable surplus wholesale &amp; retail prices.
+              <strong className="text-white">GM Garments</strong> is your premier wholesale and retail destination for export quality textiles, garments, activewear, and fashion apparel, rooted directly in Tirupur&apos;s renowned textile manufacturing mills.
             </p>
             <div className="space-y-1.5 text-xs text-white/70">
               <p className="flex items-center gap-2">
