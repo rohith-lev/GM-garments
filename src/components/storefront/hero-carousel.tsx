@@ -69,9 +69,11 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
                       gradientClass,
                     )}
                   >
-                    {/* Background subtle geometric shapes matching GM style */}
-                    <div className="pointer-events-none absolute -right-16 -bottom-16 size-80 rounded-full bg-gold/10 blur-2xl" />
-                    <div className="pointer-events-none absolute right-1/4 -top-12 size-48 rounded-full bg-gold-soft/20 blur-xl" />
+                    {/* Background decorative golden curves & rings from mockup */}
+                    <div className="pointer-events-none absolute -right-20 -bottom-20 size-96 rounded-full border-[32px] border-amber-200/40 opacity-70" />
+                    <div className="pointer-events-none absolute right-16 -top-16 size-72 rounded-full border-[20px] border-amber-100/50 opacity-80" />
+                    <div className="pointer-events-none absolute right-1/3 bottom-0 size-64 rounded-full bg-gradient-to-tr from-gold/15 to-transparent blur-2xl" />
+                    <div className="pointer-events-none absolute -left-12 -top-12 size-48 rounded-full bg-gold-soft/20 blur-xl" />
 
                     <div className="relative z-10 max-w-xl">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1 text-[11px] font-bold text-charcoal uppercase tracking-wider shadow-xs">

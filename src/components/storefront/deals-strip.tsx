@@ -29,17 +29,22 @@ export function DealsStrip({ products }: { products: ProductCardData[] }) {
   if (!products || products.length === 0) return null;
 
   return (
-    <section className="bg-surface py-6 border-b border-line">
-      <div className="container-page">
+    <section className="relative overflow-hidden py-8 border-b border-line bg-gradient-to-b from-[#FFFDF7] via-white to-[#FAF9F5]">
+      {/* Decorative ambient background golden arcs matching mockup */}
+      <div className="pointer-events-none absolute -left-16 -bottom-16 size-80 rounded-full border-[28px] border-amber-300/30 opacity-70" />
+      <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full border-[36px] border-amber-200/30 opacity-60" />
+      <div className="pointer-events-none absolute left-1/2 top-10 size-72 -translate-x-1/2 rounded-full bg-gold-soft/15 blur-3xl" />
+
+      <div className="container-page relative z-10">
         {/* Strip Header */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-5">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-black text-ink md:text-xl tracking-tight">
+            <h2 className="text-xl font-black text-charcoal md:text-2xl tracking-tight">
               Deals of the Day
             </h2>
-            <div className="flex items-center gap-1.5 rounded-full border border-line bg-page px-3 py-1 text-xs font-bold text-muted">
+            <div className="flex items-center gap-1.5 rounded-full border border-gold-soft bg-cream px-3 py-1 text-xs font-bold text-charcoal shadow-xs">
               <Timer className="size-3.5 text-danger animate-pulse" />
-              <span className="font-mono text-ink">
+              <span className="font-mono text-charcoal font-bold">
                 {pad(timeLeft.hours)}h : {pad(timeLeft.minutes)}m : {pad(timeLeft.seconds)}s
               </span>
             </div>
@@ -47,7 +52,7 @@ export function DealsStrip({ products }: { products: ProductCardData[] }) {
 
           <Link
             href="/products?discount=20"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-gold-dark hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-gold-dark hover:text-gold transition-colors"
           >
             <span>VIEW ALL DEALS</span>
             <ArrowRight className="size-3.5" />

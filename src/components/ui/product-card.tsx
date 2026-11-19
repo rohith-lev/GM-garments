@@ -130,16 +130,17 @@ export function ProductRow({
   className?: string;
 }) {
   return (
-    <section className={cn("bg-surface", className)}>
-      <div className="container-page py-4">
-        <div className="mb-3 flex items-end justify-between gap-4">
-          <h2 className="text-lg font-semibold text-ink md:text-xl">{title}</h2>
+    <section className={cn("py-6", className)}>
+      <div className="container-page">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-black text-charcoal md:text-2xl tracking-tight">{title}</h2>
           {href ? (
             <Link
               href={href}
-              className="min-h-11 shrink-0 py-3 text-xs font-semibold text-ink underline-offset-4 hover:text-gold-dark hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-bold text-gold-dark hover:text-gold transition-colors"
             >
-              View all
+              <span>View all</span>
+              <span>&rarr;</span>
             </Link>
           ) : null}
         </div>

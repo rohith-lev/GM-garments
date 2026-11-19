@@ -276,7 +276,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
         </div>
 
         {/* Special Price Block */}
-        <div className="rounded-card border border-line bg-surface p-4">
+        <div className="rounded-2xl border border-line bg-white/95 p-5 shadow-soft">
           <div className="flex items-baseline gap-3">
             <span className="text-2xl font-black text-ink sm:text-3xl">
               {formatPaise(currentPrice)}
@@ -311,7 +311,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
         </div>
 
         {/* Available Offers Box */}
-        <div className="rounded-card border border-gold/40 bg-primary-soft/50 p-4">
+        <div className="rounded-2xl border border-gold-soft bg-cream/70 p-5 shadow-soft">
           <div className="flex items-center gap-2 text-xs font-bold text-ink mb-2">
             <Tag className="size-4 text-gold-dark" />
             <span>Available Promotional Offers</span>
@@ -402,7 +402,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
         ) : null}
 
         {/* Delivery PIN Code Checker */}
-        <div className="rounded-card border border-line bg-surface p-4">
+        <div className="rounded-2xl border border-line bg-white/95 p-5 shadow-soft">
           <div className="flex items-center gap-2 text-xs font-bold text-ink mb-2">
             <MapPin className="size-4 text-gold-dark" />
             <span>Delivery &amp; Serviceability</span>

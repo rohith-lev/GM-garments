@@ -124,7 +124,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
           {/* LEFT SIDEBAR: Flipkart Faceted Filter Panel */}
-          <aside className="hidden lg:block space-y-5 rounded-card border border-line bg-surface p-4 h-fit">
+          <aside className="hidden lg:block space-y-5 rounded-2xl border border-line bg-white/95 p-5 shadow-soft backdrop-blur-sm h-fit">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="size-4 text-gold-dark" />
@@ -306,7 +306,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           {/* RIGHT COLUMN: Results Toolbar, Grid & Pagination */}
           <div className="space-y-4">
             {/* Toolbar */}
-            <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-white/95 p-4 shadow-soft backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h1 className="text-base font-bold text-ink">
                   {q ? `Search results for "${q}"` : category ? category.replace(/-/g, " ") : "Catalog Products"}

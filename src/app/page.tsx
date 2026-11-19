@@ -74,35 +74,43 @@ export default async function HomePage() {
         {/* 4. Hero Banner Carousel with 6 live DB banners */}
         <HeroCarousel banners={banners} />
 
-        {/* 5. Trust / Benefit Bar */}
-        <section className="border-b border-line bg-surface py-3">
-          <div className="container-page grid grid-cols-2 gap-3 sm:grid-cols-4 md:gap-6 text-xs text-muted">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="size-5 text-gold shrink-0" />
+        {/* 5. Trust / Benefit Bar (Floating Pill Card) */}
+        <section className="container-page py-4">
+          <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-soft backdrop-blur-sm grid grid-cols-2 gap-4 sm:grid-cols-4 md:gap-6 text-xs text-muted">
+            <div className="flex items-center gap-3">
+              <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+                <ShieldCheck className="size-4.5 text-gold-dark" />
+              </div>
               <div>
-                <p className="font-bold text-ink">100% Genuine</p>
-                <p className="text-[11px]">Direct certified inventory</p>
+                <p className="font-bold text-charcoal">100% Genuine</p>
+                <p className="text-[11px] text-muted">Direct certified inventory</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <Truck className="size-5 text-gold shrink-0" />
+            <div className="flex items-center gap-3">
+              <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+                <Truck className="size-4.5 text-gold-dark" />
+              </div>
               <div>
-                <p className="font-bold text-ink">Free Express Delivery</p>
-                <p className="text-[11px]">On orders above ₹999</p>
+                <p className="font-bold text-charcoal">Free Express Delivery</p>
+                <p className="text-[11px] text-muted">On orders above ₹999</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <RotateCcw className="size-5 text-gold shrink-0" />
+            <div className="flex items-center gap-3">
+              <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+                <RotateCcw className="size-4.5 text-gold-dark" />
+              </div>
               <div>
-                <p className="font-bold text-ink">7-Day Easy Returns</p>
-                <p className="text-[11px]">Hassle-free online pickup</p>
+                <p className="font-bold text-charcoal">7-Day Easy Returns</p>
+                <p className="text-[11px] text-muted">Hassle-free online pickup</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <Receipt className="size-5 text-gold shrink-0" />
+            <div className="flex items-center gap-3">
+              <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+                <Receipt className="size-4.5 text-gold-dark" />
+              </div>
               <div>
-                <p className="font-bold text-ink">GST-Inclusive Invoices</p>
-                <p className="text-[11px]">Transparent pricing guaranteed</p>
+                <p className="font-bold text-charcoal">GST-Inclusive Invoices</p>
+                <p className="text-[11px] text-muted">Transparent pricing guaranteed</p>
               </div>
             </div>
           </div>
