@@ -138,7 +138,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
   const handleBuyNow = () => {
     handleAddToCart();
     setIsCartOpen(false);
-    router.push("/login");
+    router.push("/checkout");
   };
 
   const handleCheckPincode = (e: React.FormEvent) => {
@@ -218,28 +218,6 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
               </span>
             ) : null}
           </div>
-        </div>
-
-        {/* Desktop CTA Action Buttons */}
-        <div className="mt-5 hidden sm:grid sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            disabled={!inStock}
-            onClick={handleAddToCart}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-gold px-5 text-sm font-bold text-charcoal shadow-sm transition-transform hover:scale-[1.02] hover:bg-gold-dark disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <ShoppingBag className="size-4.5" />
-            <span>ADD TO CART</span>
-          </button>
-          <button
-            type="button"
-            disabled={!inStock}
-            onClick={handleBuyNow}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#17191F] px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.02] hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Zap className="size-4.5 text-gold" />
-            <span>BUY NOW</span>
-          </button>
         </div>
       </div>
 
@@ -400,6 +378,28 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
             </div>
           </div>
         ) : null}
+
+        {/* Primary Call to Action Buttons */}
+        <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <button
+            type="button"
+            disabled={!inStock}
+            onClick={handleAddToCart}
+            className="flex-1 min-h-12 flex items-center justify-center gap-2 rounded bg-primary px-6 text-sm font-black text-charcoal shadow-sm transition-all hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ShoppingBag className="size-5" />
+            <span>ADD TO CART</span>
+          </button>
+          <button
+            type="button"
+            disabled={!inStock}
+            onClick={handleBuyNow}
+            className="flex-1 min-h-12 flex items-center justify-center gap-2 rounded bg-[#17191F] px-6 text-sm font-black text-white shadow-sm transition-all hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Zap className="size-5 text-gold" />
+            <span>BUY NOW</span>
+          </button>
+        </div>
 
         {/* Delivery PIN Code Checker */}
         <div className="rounded-2xl border border-line bg-white/95 p-5 shadow-soft">

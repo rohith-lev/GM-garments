@@ -19,15 +19,16 @@ export type HeroBannerData = {
 export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [selectedIndex, setSelectedIndex] = React.useState(0);
+  const [isPaused, setIsPaused] = React.useState(false);
 
-  // Auto-play interval
+  // Auto-play 4.5s interval with pause-on-hover
   React.useEffect(() => {
-    if (!emblaApi) return;
+    if (!emblaApi || isPaused) return;
     const interval = setInterval(() => {
       emblaApi.scrollNext();
-    }, 5000);
+    }, 4500);
     return () => clearInterval(interval);
-  }, [emblaApi]);
+  }, [emblaApi, isPaused]);
 
   const onSelect = React.useCallback(() => {
     if (!emblaApi) return;
@@ -45,7 +46,11 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
   if (!banners || banners.length === 0) return null;
 
   return (
-    <div className="relative group overflow-hidden bg-white py-3 md:py-6">
+    <div
+      className="relative group overflow-hidden bg-page py-3 md:py-5"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
       <div className="container-page relative">
         <div className="overflow-hidden rounded-2xl border border-line shadow-soft" ref={emblaRef}>
           <div className="flex">

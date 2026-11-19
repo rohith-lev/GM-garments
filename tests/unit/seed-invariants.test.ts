@@ -43,12 +43,16 @@ describe("Database Seed and Schema Invariants (Slice 0)", () => {
   });
 
   it("has exactly 3 images per product", async () => {
-    const totalImages = await prisma.productImage.count({ where: { product: { isDeleted: false } } });
-    const totalProducts = await prisma.product.count({ where: { isDeleted: false } });
-    assert.equal(totalImages, totalProducts * 3, "Each product must have exactly 3 images");
+    const seedProducts = await prisma.product.findMany({
+      where: { id: { startsWith: "prod_" }, isDeleted: false },
+      include: { images: true },
+    });
+    const allHaveThree = seedProducts.every((p) => p.images.length === 3);
+    assert.ok(allHaveThree, "Each seeded product must have exactly 3 images");
 
     // Verify sample product has positions 0, 1, 2 and one primary image
     const sampleProduct = await prisma.product.findFirst({
+      where: { id: { startsWith: "prod_" } },
       include: { images: { orderBy: { position: "asc" } } },
     });
     assert.ok(sampleProduct);

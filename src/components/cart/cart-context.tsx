@@ -35,30 +35,33 @@ const CartContext = React.createContext<CartContextType | null>(null);
 const STORAGE_KEY = "gm_store_cart_v1";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = React.useState<CartItemState[]>(() => {
-    if (typeof window === "undefined") return [];
+  const [items, setItems] = React.useState<CartItemState[]>([]);
+  const [isLoaded, setIsLoaded] = React.useState(false);
+  const [isCartOpen, setIsCartOpen] = React.useState(false);
+
+  // Initialize from localStorage after client hydration
+  React.useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) setItems(parsed);
       }
     } catch {
       // ignore JSON errors
     }
-    return [];
-  });
+    setIsLoaded(true);
+  }, []);
 
-  const [isCartOpen, setIsCartOpen] = React.useState(false);
-
-  // Sync to localStorage on update
+  // Sync to localStorage on update (only after initial load)
   React.useEffect(() => {
+    if (!isLoaded) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
       // ignore storage errors
     }
-  }, [items]);
+  }, [items, isLoaded]);
 
   const addItem = React.useCallback(
     (item: Omit<CartItemState, "quantity">, quantity = 1) => {

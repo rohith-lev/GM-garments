@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import Script from "next/script";
+import { CheckoutClient } from "@/components/checkout/checkout-client";
+
+export const metadata: Metadata = {
+  title: "Checkout - GM Garments",
+  description: "Secure online checkout for GM Garments surplus store.",
+};
+
+export const dynamic = "force-dynamic";
+
+export default function CheckoutPage() {
+  return (
+    <div className="min-h-screen bg-page">
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
+      <CheckoutClient />
+    </div>
+  );
+}
+

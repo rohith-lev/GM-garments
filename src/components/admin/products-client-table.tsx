@@ -688,3 +688,4 @@ export function ProductsClientTable({
     </div>
   );
 }
+
