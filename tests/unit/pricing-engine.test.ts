@@ -279,3 +279,4 @@ describe("Pricing Engine & Offers Module", () => {
     assert.equal(pricing.couponDiscountPaise, 0);
   });
 });
+

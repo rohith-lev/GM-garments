@@ -142,3 +142,4 @@ export async function GET(request: NextRequest, { params }: Params) {
     return handleApiError(error);
   }
 }
+

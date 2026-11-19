@@ -85,3 +85,4 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     return handleApiError(error);
   }
 }
+

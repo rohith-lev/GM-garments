@@ -988,22 +988,58 @@ export async function listAdminProducts(params: {
   q?: string;
   status?: ProductStatus;
   categoryId?: string;
+  brandId?: string;
+  stockLevel?: "inStock" | "outOfStock" | "lowStock";
+  sort?: string;
   page: number;
   perPage: number;
 }) {
   const where: Prisma.ProductWhereInput = {
+    isDeleted: false,
     ...(params.status ? { status: params.status } : {}),
     ...(params.categoryId ? { categoryId: params.categoryId } : {}),
+    ...(params.brandId ? { brandId: params.brandId } : {}),
+    ...(params.stockLevel === "inStock" ? { inStock: true } : {}),
+    ...(params.stockLevel === "outOfStock" ? { inStock: false } : {}),
+    ...(params.stockLevel === "lowStock" ? { inStock: true, totalStock: { lte: 10 } } : {}),
     ...(params.q
       ? {
           OR: [
             { name: { contains: params.q, mode: "insensitive" } },
             { slug: { contains: params.q, mode: "insensitive" } },
+            { brand: { name: { contains: params.q, mode: "insensitive" } } },
             { variants: { some: { sku: { contains: params.q, mode: "insensitive" } } } },
           ],
         }
       : {}),
   };
+
+  let orderBy: Prisma.ProductOrderByWithRelationInput[] = [{ updatedAt: "desc" }];
+  switch (params.sort) {
+    case "updatedAt-asc":
+      orderBy = [{ updatedAt: "asc" }];
+      break;
+    case "price-desc":
+      orderBy = [{ minPricePaise: "desc" }];
+      break;
+    case "price-asc":
+      orderBy = [{ minPricePaise: "asc" }];
+      break;
+    case "name-asc":
+      orderBy = [{ name: "asc" }];
+      break;
+    case "name-desc":
+      orderBy = [{ name: "desc" }];
+      break;
+    case "stock-desc":
+      orderBy = [{ totalStock: "desc" }];
+      break;
+    case "stock-asc":
+      orderBy = [{ totalStock: "asc" }];
+      break;
+    default:
+      orderBy = [{ updatedAt: "desc" }];
+  }
 
   const [total, products] = await Promise.all([
     prisma.product.count({ where }),
@@ -1021,8 +1057,12 @@ export async function listAdminProducts(params: {
         inStock: true,
         createdAt: true,
         updatedAt: true,
-        brand: { select: { name: true } },
-        category: { select: { name: true } },
+        brand: { select: { id: true, name: true } },
+        category: { select: { id: true, name: true } },
+        variants: {
+          select: { sku: true },
+          take: 1,
+        },
         images: {
           select: { publicId: true, altText: true },
           orderBy: [{ isPrimary: "desc" }, { position: "asc" }],
@@ -1030,7 +1070,7 @@ export async function listAdminProducts(params: {
         },
         _count: { select: { variants: true } },
       },
-      orderBy: [{ updatedAt: "desc" }],
+      orderBy,
       skip: (params.page - 1) * params.perPage,
       take: params.perPage,
     }),
@@ -1045,6 +1085,7 @@ export async function listAdminProducts(params: {
       id: product.id,
       name: product.name,
       slug: product.slug,
+      sku: product.variants[0]?.sku ?? "—",
       status: product.status,
       brandName: product.brand?.name ?? null,
       categoryName: product.category.name,

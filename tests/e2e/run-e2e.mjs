@@ -55,6 +55,7 @@ async function main() {
         "tests/e2e/slice1-catalog.test.ts",
         "tests/e2e/slice2-storefront.test.ts",
         "tests/e2e/part1-backend.test.ts",
+        "tests/e2e/part2-admin-crud.test.ts",
       ],
       {
         stdio: "inherit",

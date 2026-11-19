@@ -6,11 +6,15 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
+  FolderTree,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Menu,
   Palette,
+  ShoppingBag,
   Store,
+  Tag,
   X,
 } from "lucide-react";
 
@@ -27,7 +31,11 @@ type AdminUser = {
 
 const baseNav = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/", label: "View storefront", icon: Store },
+  { href: "/admin/products", label: "Products", icon: ShoppingBag },
+  { href: "/admin/categories", label: "Categories", icon: FolderTree },
+  { href: "/admin/banners", label: "Hero Banners", icon: ImageIcon },
+  { href: "/admin/offers", label: "Offers & Combos", icon: Tag },
+  { href: "/", label: "View Storefront", icon: Store },
 ];
 
 export function AdminShell({

@@ -194,6 +194,20 @@ export const adminProductListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
   categoryId: z.string().trim().max(40).optional(),
+  brandId: z.string().trim().max(40).optional(),
+  stockLevel: z.enum(["inStock", "outOfStock", "lowStock"]).optional(),
+  sort: z
+    .enum([
+      "updatedAt-desc",
+      "updatedAt-asc",
+      "price-desc",
+      "price-asc",
+      "name-asc",
+      "name-desc",
+      "stock-desc",
+      "stock-asc",
+    ])
+    .default("updatedAt-desc"),
   page: z.coerce.number().int().min(1).max(500).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(20),
 });
