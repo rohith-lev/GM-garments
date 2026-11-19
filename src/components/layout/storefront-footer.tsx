@@ -88,6 +88,11 @@ export function StorefrontFooter() {
             <h4 className="text-xs font-black uppercase tracking-wider text-white">Categories</h4>
             <ul className="space-y-2 text-xs">
               <li>
+                <Link href="/offers" className="text-gold font-bold hover:text-white transition-colors">
+                  ⚡ Offers &amp; Combo Packs
+                </Link>
+              </li>
+              <li>
                 <Link href="/products?category=men" className="text-white/70 hover:text-primary transition-colors">
                   Men&apos;s Wear &amp; Polos
                 </Link>

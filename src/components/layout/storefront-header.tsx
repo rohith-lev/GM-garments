@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Search, ShoppingBag, User, Menu, X, ChevronDown, ArrowRight, Sparkles, Tag, Truck } from "lucide-react";
+import { Search, ShoppingBag, User, Menu, X, ChevronDown, ArrowRight, Sparkles, Tag, Truck, Flame } from "lucide-react";
 
 import { useCart } from "@/components/cart/cart-context";
 import { formatPaise } from "@/lib/pricing/money";
@@ -254,6 +254,18 @@ export function StorefrontHeader() {
 
         {/* Right: User Account, Cart Trigger & Admin Link */}
         <div className="flex items-center gap-2 md:gap-4 shrink-0">
+          {/* Offers & Deals Link */}
+          <Link
+            href="/offers"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500/15 to-yellow-500/10 border border-gold/40 px-3 py-1.5 text-xs font-bold text-gold hover:bg-gold hover:text-[#101116] transition-all"
+          >
+            <Tag className="size-3.5" />
+            <span>Offers &amp; Combos</span>
+            <span className="rounded bg-gold px-1.5 py-0.5 text-[9px] font-black text-[#101116] uppercase leading-none">
+              DEALS
+            </span>
+          </Link>
+
           {/* User Account Button */}
           <div className="relative">
             {user ? (
@@ -426,14 +438,17 @@ export function StorefrontHeader() {
               >
                 Bags &amp; Backpacks
               </Link>
-              <div className="border-t border-line pt-3 mt-4">
+              <div className="border-t border-line pt-3 mt-4 space-y-1">
                 <Link
-                  href="/products?discount=20"
+                  href="/offers"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center gap-2 rounded-control p-2.5 text-sm font-bold text-success hover:bg-page"
+                  className="flex items-center gap-2 rounded-control bg-gold/15 p-2.5 text-sm font-bold text-gold-dark hover:bg-gold-soft"
                 >
-                  <Sparkles className="size-4" />
-                  Deals &amp; Special Offers
+                  <Flame className="size-4 text-gold" />
+                  <span>Special Offers &amp; Combos</span>
+                  <span className="rounded bg-gold px-1.5 py-0.5 text-[9px] font-black text-charcoal">
+                    HOT
+                  </span>
                 </Link>
               </div>
             </nav>

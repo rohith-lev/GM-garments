@@ -93,13 +93,16 @@ export function CategoryBar({ categories }: { categories: CategoryBarItem[] }) {
           })}
         </div>
 
-        {/* Deals of the Day Golden Pill */}
+        {/* Special Offers & Combo Deals Golden Pill */}
         <Link
-          href="/products?discount=20"
-          className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-[#101116] shadow-xs hover:bg-primary-dark transition-colors shrink-0 ml-auto"
+          href="/offers"
+          className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-black text-[#101116] shadow-xs hover:bg-primary-dark transition-all shrink-0 ml-auto"
         >
-          <Tag className="size-3.5 text-[#101116]" />
-          <span>Deals of the Day</span>
+          <Flame className="size-3.5 text-[#101116] animate-pulse" />
+          <span>Offers &amp; Combos</span>
+          <span className="rounded bg-black px-1.5 py-0.2 text-[9px] font-black text-white uppercase">
+            HOT
+          </span>
         </Link>
       </div>
     </nav>

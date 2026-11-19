@@ -12,6 +12,7 @@ import { HeroCarousel } from "@/components/storefront/hero-carousel";
 import { DealsStrip } from "@/components/storefront/deals-strip";
 import { ProductCard, ProductRow, type ProductCardData } from "@/components/ui/product-card";
 import { CartSheet } from "@/components/cart/cart-sheet";
+import { HomeCombosStrip } from "@/components/storefront/home-combos-strip";
 
 export const dynamic = "force-dynamic";
 
@@ -42,14 +43,46 @@ export default async function HomePage() {
   // 2. Fetch category tree from real DB
   const categoryTree = await getCategoryTree();
 
-  // 3. Fetch real product groups from real DB
-  const [trendingRes, activewearRes, menRes, womenRes, footwearRes, bagsRes] = await Promise.all([
+  // 3. Fetch real product groups and live combo bundles from real DB
+  const [
+    trendingRes,
+    activewearRes,
+    menRes,
+    womenRes,
+    footwearRes,
+    bagsRes,
+    rawCombos,
+  ] = await Promise.all([
     listStorefrontProducts(productListQuerySchema.parse({ sort: "popular", perPage: "10" })),
     listStorefrontProducts(productListQuerySchema.parse({ category: "activewear-fitness", perPage: "6" })),
     listStorefrontProducts(productListQuerySchema.parse({ category: "men", perPage: "6" })),
     listStorefrontProducts(productListQuerySchema.parse({ category: "women", perPage: "6" })),
     listStorefrontProducts(productListQuerySchema.parse({ category: "footwear", perPage: "6" })),
     listStorefrontProducts(productListQuerySchema.parse({ category: "bags-luggage", perPage: "6" })),
+    prisma.comboOffer.findMany({
+      where: { isActive: true },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                minPricePaise: true,
+                maxMrpPaise: true,
+                images: { take: 1, select: { publicId: true, altText: true } },
+              },
+            },
+            variant: {
+              select: { id: true, size: true, colorName: true, sku: true, pricePaise: true },
+            },
+          },
+        },
+      },
+      take: 4,
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+    }),
   ]);
 
   const trendingCards = trendingRes.items.map(mapDtoToCardData);
@@ -58,6 +91,27 @@ export default async function HomePage() {
   const womenCards = womenRes.items.map(mapDtoToCardData);
   const footwearCards = footwearRes.items.map(mapDtoToCardData);
   const bagsCards = bagsRes.items.map(mapDtoToCardData);
+
+  const homeCombos = rawCombos.map((c) => ({
+    id: c.id,
+    title: c.title,
+    slug: c.slug,
+    description: c.description,
+    comboPricePaise: c.comboPricePaise,
+    discountPercent: c.discountPercent,
+    items: c.items.map((it) => ({
+      id: it.id,
+      productId: it.productId,
+      variantId: it.variantId || (it.variant ? it.variant.id : it.productId),
+      quantity: it.quantity,
+      productName: it.product.name,
+      variantLabel: it.variant ? `${it.variant.size || "M"} • ${it.variant.colorName || "Pure"}` : "Standard",
+      pricePaise: it.variant ? it.variant.pricePaise : it.product.minPricePaise,
+      mrpPaise: it.product.maxMrpPaise,
+      imageUrl: it.product.images[0]?.publicId || "/placeholder.svg",
+      sku: it.variant?.sku || `SKU-${it.productId.slice(0, 8)}`,
+    })),
+  }));
 
   return (
     <div className="min-h-screen bg-page flex flex-col">
@@ -119,6 +173,9 @@ export default async function HomePage() {
         {/* 6. Deals of the Day (Live Countdown Timer + Discount Cards) */}
         <DealsStrip products={trendingCards} />
 
+        {/* 6B. Super Saver Combo Bundles (Live from DB) */}
+        <HomeCombosStrip combos={homeCombos} />
+
         {/* 7. Activewear & ZenFlex Yoga Row */}
         <ProductRow
           title="Best in Activewear & ZenFlex Yoga"
@@ -148,10 +205,10 @@ export default async function HomePage() {
               </p>
             </div>
             <Link
-              href="/products?discount=20"
+              href="/offers"
               className="shrink-0 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gold px-6 text-xs font-bold text-charcoal hover:bg-gold-dark transition-transform hover:scale-105 shadow-sm"
             >
-              <span>SHOP FESTIVE DEALS</span>
+              <span>EXPLORE ALL OFFERS &amp; COMBOS</span>
               <ArrowRight className="size-4" />
             </Link>
           </div>
