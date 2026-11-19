@@ -10,6 +10,7 @@ export const permissions = [
   "products.view",
   "products.manage",
   "catalog.manage",
+  "offers.view",
   "offers.manage",
   "customers.view",
   "payments.view",
@@ -29,6 +30,7 @@ const staffPermissions: Permission[] = [
   "returns.manage",
   "inventory.manage",
   "products.view",
+  "offers.view",
   "reviews.moderate",
 ];
 
@@ -36,6 +38,7 @@ const managerPermissions: Permission[] = [
   ...staffPermissions,
   "products.manage",
   "catalog.manage",
+  "offers.view",
   "offers.manage",
   "refunds.manage",
   "customers.view",

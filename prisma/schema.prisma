@@ -179,6 +179,7 @@ model User {
   moderatedReviews  Review[]            @relation("ReviewModerator")
   createdBanners    Banner[]            @relation("BannerCreator")
   createdOffers     Offer[]             @relation("OfferCreator")
+  createdComboOffers ComboOffer[]       @relation("ComboOfferCreator")
   auditLogs         AuditLog[]
   statusChanges     OrderStatusHistory[] @relation("OrderStatusChanger")
   initiatedRefunds  Refund[]            @relation("RefundInitiator")
@@ -256,6 +257,8 @@ model Category {
   promoLinkUrl      String?
   position          Int      @default(0)
   isActive          Boolean  @default(true)
+  isDeleted         Boolean  @default(false)
+  deletedAt         DateTime?
   showInNav         Boolean  @default(true)
   metaTitle         String?
   metaDescription   String?
@@ -306,6 +309,8 @@ model Product {
   status            ProductStatus @default(DRAFT)
   isFeatured        Boolean       @default(false)
   isTrending        Boolean       @default(false)
+  isDeleted         Boolean       @default(false)
+  deletedAt         DateTime?
   minPricePaise     Int           @default(0)
   maxPricePaise     Int           @default(0)
   maxMrpPaise       Int           @default(0)
@@ -325,6 +330,7 @@ model Product {
   wishlist      WishlistItem[]
   orderItems    OrderItem[]
   offerTargets  OfferProduct[]
+  comboItems    ComboItem[]
 
   @@index([categoryId, status, minPricePaise])
   @@index([brandId, status])
@@ -348,6 +354,7 @@ model ProductVariant {
   pricePaise Int
   mrpPaise   Int
   isActive   Boolean  @default(true)
+  isDeleted  Boolean  @default(false)
   position   Int      @default(0)
   weightGrams Int?
   createdAt  DateTime @default(now())
@@ -359,6 +366,7 @@ model ProductVariant {
   orderItems       OrderItem[]
   stockMovements   StockMovement[]
   reservations     StockReservation[]
+  comboItems       ComboItem[]
 
   @@index([productId, isActive, position])
   @@index([pricePaise])
@@ -710,11 +718,13 @@ model Banner {
   desktopImagePublicId  String?
   mobileImagePublicId   String?
   altText               String
+  linkType              String          @default("category")
   linkUrl               String?
   startsAt              DateTime?
   endsAt                DateTime?
   isActive              Boolean         @default(true)
   position              Int             @default(0)
+  priority              Int             @default(0)
   createdById           String?
   createdBy             User?           @relation("BannerCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt             DateTime        @default(now())
@@ -809,6 +819,66 @@ model OfferTag {
 
   @@id([offerId, tagId])
   @@index([tagId])
+}
+
+model ComboOffer {
+  id                   String          @id @default(cuid())
+  title                String
+  slug                 String          @unique
+  description          String?         @db.Text
+  imagePublicId        String?
+  comboPricePaise      Int?
+  discountPercent      Int?
+  startsAt             DateTime
+  endsAt               DateTime?
+  priority             Int             @default(0)
+  isActive             Boolean         @default(true)
+  createdById          String?
+  createdBy            User?           @relation("ComboOfferCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  items                ComboItem[]
+
+  @@index([isActive, startsAt, endsAt, priority])
+  @@index([slug])
+}
+
+model ComboItem {
+  id                   String          @id @default(cuid())
+  comboOfferId         String
+  comboOffer           ComboOffer      @relation(fields: [comboOfferId], references: [id], onDelete: Cascade)
+  productId            String
+  product              Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId            String?
+  variant              ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  quantity             Int             @default(1)
+
+  @@index([comboOfferId])
+  @@index([productId])
+  @@index([variantId])
+}
+
+model Coupon {
+  id                   String          @id @default(cuid())
+  code                 String          @unique
+  description          String?
+  discountType         DiscountType    @default(PERCENT)
+  valuePercent         Int?
+  valuePaise           Int?
+  maxDiscountPaise     Int?
+  minCartPaise         Int?
+  maxUses              Int?
+  maxUsesPerUser       Int?            @default(1)
+  usedCount            Int             @default(0)
+  startsAt             DateTime        @default(now())
+  endsAt               DateTime?
+  isActive             Boolean         @default(true)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([code, isActive])
+  @@index([startsAt, endsAt])
 }
 
 model Review {

@@ -10,24 +10,24 @@ describe("Database Seed and Schema Invariants (Slice 0)", () => {
   });
 
   it("has exactly 12 categories in a valid nested tree", async () => {
-    const totalCategories = await prisma.category.count();
+    const totalCategories = await prisma.category.count({ where: { isDeleted: false } });
     assert.equal(totalCategories, 12, "Must have exactly 12 categories");
 
-    const rootCategories = await prisma.category.count({ where: { parentId: null } });
+    const rootCategories = await prisma.category.count({ where: { parentId: null, isDeleted: false } });
     assert.equal(rootCategories, 5, "Must have 5 root categories");
 
-    const subCategories = await prisma.category.count({ where: { parentId: { not: null } } });
+    const subCategories = await prisma.category.count({ where: { parentId: { not: null }, isDeleted: false } });
     assert.equal(subCategories, 7, "Must have 7 sub categories");
   });
 
   it("has 1,000 published products with variants and stock", async () => {
-    const totalProducts = await prisma.product.count();
+    const totalProducts = await prisma.product.count({ where: { isDeleted: false } });
     assert.ok(totalProducts >= 1000, `Expected at least 1,000 products, got ${totalProducts}`);
 
-    const totalVariants = await prisma.productVariant.count();
+    const totalVariants = await prisma.productVariant.count({ where: { isDeleted: false } });
     assert.ok(totalVariants >= 2000, `Expected at least 2,000 variants, got ${totalVariants}`);
 
-    const totalInventory = await prisma.inventory.count();
+    const totalInventory = await prisma.inventory.count({ where: { variant: { isDeleted: false } } });
     assert.equal(totalInventory, totalVariants, "Every variant must have an inventory record");
 
     // Invariant: no negative inventory or reserved > onHand
@@ -43,8 +43,8 @@ describe("Database Seed and Schema Invariants (Slice 0)", () => {
   });
 
   it("has exactly 3 images per product", async () => {
-    const totalImages = await prisma.productImage.count();
-    const totalProducts = await prisma.product.count();
+    const totalImages = await prisma.productImage.count({ where: { product: { isDeleted: false } } });
+    const totalProducts = await prisma.product.count({ where: { isDeleted: false } });
     assert.equal(totalImages, totalProducts * 3, "Each product must have exactly 3 images");
 
     // Verify sample product has positions 0, 1, 2 and one primary image

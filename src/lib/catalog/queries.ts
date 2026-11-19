@@ -47,6 +47,7 @@ async function categoryScopeIds(category: string): Promise<string[] | null> {
   const match = await prisma.category.findFirst({
     where: {
       isActive: true,
+      isDeleted: false,
       OR: [{ slug: category }, { path: category.startsWith("/") ? category : `/${category}` }],
     },
     select: { id: true, path: true },
@@ -71,6 +72,7 @@ export function buildStorefrontWhere(
 ): Prisma.ProductWhereInput {
   const where: Prisma.ProductWhereInput = {
     status: "PUBLISHED",
+    isDeleted: false,
     ...(query.featured ? { isFeatured: true } : {}),
     ...(query.inStock ? { inStock: true } : {}),
   };
@@ -449,7 +451,7 @@ function buildTree(
 export async function getCategoryTree(): Promise<CategoryNode[]> {
   const [categories, counts] = await Promise.all([
     prisma.category.findMany({
-      where: { isActive: true, showInNav: true },
+      where: { isActive: true, isDeleted: false, showInNav: true },
       select: {
         id: true,
         parentId: true,
@@ -465,7 +467,7 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
     }),
     prisma.product.groupBy({
       by: ["categoryId"],
-      where: { status: "PUBLISHED" },
+      where: { status: "PUBLISHED", isDeleted: false },
       _count: { _all: true },
     }),
   ]);

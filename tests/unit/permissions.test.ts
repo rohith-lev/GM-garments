@@ -32,6 +32,7 @@ describe("Role and Permission Matrix", () => {
     assert.equal(hasPermission("STAFF", "dashboard.view"), true);
     assert.equal(hasPermission("STAFF", "orders.view"), true);
     assert.equal(hasPermission("STAFF", "inventory.manage"), true);
+    assert.equal(hasPermission("STAFF", "offers.view"), true);
     // Staff cannot refund, edit settings, manage offers, or manage roles
     assert.equal(hasPermission("STAFF", "refunds.manage"), false);
     assert.equal(hasPermission("STAFF", "offers.manage"), false);

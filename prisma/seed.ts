@@ -483,6 +483,121 @@ async function main() {
     }
   }
 
+  // 7b. Seed Standalone Coupons
+  console.info("--> Seeding Standalone Coupons...");
+  const couponsToSeed = [
+    {
+      code: "WELCOME100",
+      description: "Flat ₹100 off on first order above ₹999",
+      discountType: DiscountType.FLAT,
+      valuePaise: 10000,
+      minCartPaise: 99900,
+      maxUses: 10000,
+      maxUsesPerUser: 1,
+      startsAt: new Date(Date.now() - 30 * 86400000),
+      endsAt: new Date(Date.now() + 180 * 86400000),
+      isActive: true,
+    },
+    {
+      code: "FESTIVE20",
+      description: "20% off festive surplus orders above ₹1,999",
+      discountType: DiscountType.PERCENT,
+      valuePercent: 20,
+      maxDiscountPaise: 100000,
+      minCartPaise: 199900,
+      maxUses: 5000,
+      maxUsesPerUser: 1,
+      startsAt: new Date(Date.now() - 10 * 86400000),
+      endsAt: new Date(Date.now() + 60 * 86400000),
+      isActive: true,
+    },
+  ];
+
+  for (const c of couponsToSeed) {
+    await prisma.coupon.upsert({
+      where: { code: c.code },
+      create: c,
+      update: c,
+    });
+  }
+
+  // 7c. Seed 2 Combo Offers
+  console.info("--> Seeding 2 Combo Deals...");
+  const sampleShirt = await prisma.product.findFirst({
+    where: { categoryId: "cat_men_shirts", status: ProductStatus.PUBLISHED },
+    include: { variants: true },
+  });
+  const samplePant = await prisma.product.findFirst({
+    where: { categoryId: "cat_men_jeans", status: ProductStatus.PUBLISHED },
+    include: { variants: true },
+  });
+  const sampleYoga = await prisma.product.findFirst({
+    where: { categoryId: "cat_yoga_mats", status: ProductStatus.PUBLISHED },
+    include: { variants: true },
+  });
+  const sampleGym = await prisma.product.findFirst({
+    where: { categoryId: "cat_gym_wear", status: ProductStatus.PUBLISHED },
+    include: { variants: true },
+  });
+
+  if (sampleShirt && samplePant) {
+    await prisma.comboOffer.upsert({
+      where: { slug: "mens-surplus-duo-shirt-chino" },
+      create: {
+        id: "combo_men_surplus_duo",
+        title: "Men's Surplus Duo: Oxford Shirt + Tailored Chino",
+        slug: "mens-surplus-duo-shirt-chino",
+        description: "Signature Oxford button-down shirt paired with tailored stretch chinos at an exclusive bundled price.",
+        comboPricePaise: 89900,
+        startsAt: new Date(Date.now() - 10 * 86400000),
+        endsAt: new Date(Date.now() + 90 * 86400000),
+        priority: 15,
+        isActive: true,
+        createdById: adminUser.id,
+        items: {
+          create: [
+            { productId: sampleShirt.id, variantId: sampleShirt.variants[0]?.id, quantity: 1 },
+            { productId: samplePant.id, variantId: samplePant.variants[0]?.id, quantity: 1 },
+          ],
+        },
+      },
+      update: {
+        title: "Men's Surplus Duo: Oxford Shirt + Tailored Chino",
+        comboPricePaise: 249900,
+        isActive: true,
+      },
+    });
+  }
+
+  if (sampleYoga && sampleGym) {
+    await prisma.comboOffer.upsert({
+      where: { slug: "zenflex-yoga-training-starter-pack" },
+      create: {
+        id: "combo_zenflex_starter",
+        title: "ZenFlex Yoga & Training Starter Pack",
+        slug: "zenflex-yoga-training-starter-pack",
+        description: "ZenFlex Dual-Texture Eco Mat paired with high-performance dry-fit training apparel.",
+        comboPricePaise: 109900,
+        startsAt: new Date(Date.now() - 14 * 86400000),
+        endsAt: new Date(Date.now() + 60 * 86400000),
+        priority: 10,
+        isActive: true,
+        createdById: adminUser.id,
+        items: {
+          create: [
+            { productId: sampleYoga.id, variantId: sampleYoga.variants[0]?.id, quantity: 1 },
+            { productId: sampleGym.id, variantId: sampleGym.variants[0]?.id, quantity: 1 },
+          ],
+        },
+      },
+      update: {
+        title: "ZenFlex Yoga & Training Starter Pack",
+        comboPricePaise: 189900,
+        isActive: true,
+      },
+    });
+  }
+
   // 8. 1,000 Products with Variants, Stock, and 3 Images Each
   console.info("--> Checking existing product count...");
   const currentCount = await prisma.product.count();

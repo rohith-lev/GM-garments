@@ -193,35 +193,56 @@ export async function updateCategory(id: string, input: CategoryPatch, actor: Ac
   return updated;
 }
 
-export async function deleteCategory(id: string, actor: Actor) {
+export async function deleteCategory(id: string, actor: Actor, options: { hard?: boolean } = {}) {
   const category = await prisma.category.findUnique({
     where: { id },
     include: {
-      _count: { select: { children: true, products: true } },
+      _count: {
+        select: {
+          children: { where: { isDeleted: false } },
+          products: { where: { isDeleted: false } },
+        },
+      },
     },
   });
 
   if (!category) throw new NotFoundError("Category not found.");
 
   if (category._count.children > 0) {
-    throw new AppError(409, "CATEGORY_HAS_CHILDREN", "Move or delete the sub-categories first.");
+    throw new AppError(
+      409,
+      "CATEGORY_HAS_CHILDREN",
+      "Cannot delete category: it still has active sub-categories. Move or delete them first.",
+    );
   }
 
   if (category._count.products > 0) {
     throw new AppError(
       409,
       "CATEGORY_HAS_PRODUCTS",
-      "Move the products in this category before deleting it.",
+      "Cannot delete category: it still contains active products. Reassign or delete them first.",
     );
   }
 
-  await prisma.category.delete({ where: { id } });
+  if (options.hard) {
+    await prisma.category.delete({ where: { id } });
+  } else {
+    await prisma.category.update({
+      where: { id },
+      data: {
+        isDeleted: true,
+        deletedAt: new Date(),
+        isActive: false,
+      },
+    });
+  }
 
   await audit(actor, {
     action: "catalog.category.deleted",
     entityType: "Category",
     entityId: id,
-    before: { name: category.name, slug: category.slug },
+    before: { name: category.name, slug: category.slug, isDeleted: false },
+    after: { isDeleted: true },
   });
 }
 
@@ -283,7 +304,7 @@ export async function updateBrand(id: string, input: BrandPatch, actor: Actor) {
 export async function deleteBrand(id: string, actor: Actor) {
   const brand = await prisma.brand.findUnique({
     where: { id },
-    include: { _count: { select: { products: true } } },
+    include: { _count: { select: { products: { where: { isDeleted: false } } } } },
   });
 
   if (!brand) throw new NotFoundError("Brand not found.");
@@ -553,7 +574,7 @@ export async function setProductStatus(id: string, status: ProductStatus, actor:
   return product;
 }
 
-export async function deleteProduct(id: string, actor: Actor) {
+export async function deleteProduct(id: string, actor: Actor, options: { hard?: boolean } = {}) {
   const product = await prisma.product.findUnique({
     where: { id },
     select: {
@@ -567,35 +588,34 @@ export async function deleteProduct(id: string, actor: Actor) {
 
   if (!product) throw new NotFoundError("Product not found.");
 
-  if (product._count.orderItems > 0) {
-    throw new AppError(
-      409,
-      "PRODUCT_HAS_ORDERS",
-      "This product appears in past orders. Archive it instead of deleting it.",
-    );
+  if (options.hard) {
+    if (product._count.orderItems > 0) {
+      throw new AppError(
+        409,
+        "PRODUCT_HAS_ORDERS",
+        "This product appears in past orders. Soft delete or archive it instead.",
+      );
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.product.delete({ where: { id } });
+    });
+  } else {
+    await prisma.product.update({
+      where: { id },
+      data: {
+        isDeleted: true,
+        deletedAt: new Date(),
+        status: "ARCHIVED",
+      },
+    });
   }
-
-  const cartItemCount = await prisma.cartItem.count({
-    where: { variant: { productId: id } },
-  });
-
-  if (cartItemCount > 0) {
-    throw new AppError(
-      409,
-      "PRODUCT_IN_CARTS",
-      "This product is in active carts. Archive it instead of deleting it.",
-    );
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.product.delete({ where: { id } });
-  });
 
   await audit(actor, {
     action: "catalog.product.deleted",
     entityType: "Product",
     entityId: id,
-    before: { name: product.name, slug: product.slug },
+    before: { name: product.name, slug: product.slug, isDeleted: false },
+    after: { isDeleted: true },
   });
 }
 
