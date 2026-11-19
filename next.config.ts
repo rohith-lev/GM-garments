@@ -31,6 +31,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/category/:slug",
+        destination: "/products?category=:slug",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 
 import { ToastProvider } from "@/components/ui/toast";
+import { CartProvider } from "@/components/cart/cart-context";
 import { appUrl } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -35,7 +36,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to main content
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        <CartProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </CartProvider>
       </body>
     </html>
   );

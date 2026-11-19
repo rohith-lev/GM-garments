@@ -48,7 +48,13 @@ async function main() {
 
     const testProc = spawn(
       "pnpm",
-      ["tsx", "--test", "tests/e2e/slice0-foundation.test.ts", "tests/e2e/slice1-catalog.test.ts"],
+      [
+        "tsx",
+        "--test",
+        "tests/e2e/slice0-foundation.test.ts",
+        "tests/e2e/slice1-catalog.test.ts",
+        "tests/e2e/slice2-storefront.test.ts",
+      ],
       {
         stdio: "inherit",
         env: { ...process.env, TEST_APP_URL: BASE_URL },

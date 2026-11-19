@@ -44,3 +44,4 @@ describe("Role and Permission Matrix", () => {
     assert.equal(hasPermission("CUSTOMER", "products.view"), false);
   });
 });
+

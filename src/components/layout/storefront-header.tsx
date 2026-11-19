@@ -1,0 +1,395 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { Search, ShoppingBag, User, Menu, X, ChevronDown, ArrowRight, Sparkles } from "lucide-react";
+
+import { useCart } from "@/components/cart/cart-context";
+import { formatPaise } from "@/lib/pricing/money";
+
+type SuggestionItem = {
+  id: string;
+  name: string;
+  slug: string;
+  brandName: string | null;
+  categoryName: string;
+  categorySlug: string;
+  minPricePaise: number;
+  imageUrl: string;
+};
+
+type SessionUser = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  role: string;
+};
+
+export function StorefrontHeader() {
+  const router = useRouter();
+  const { totalQuantity, setIsCartOpen } = useCart();
+
+  const [query, setQuery] = React.useState("");
+  const [suggestions, setSuggestions] = React.useState<SuggestionItem[]>([]);
+  const [isSuggestOpen, setIsSuggestOpen] = React.useState(false);
+  const [user, setUser] = React.useState<SessionUser | null>(null);
+  const [isUserMenuOpen, setIsUserMenuOpen] = React.useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+
+  const searchContainerRef = React.useRef<HTMLDivElement>(null);
+
+  // Check customer session
+  React.useEffect(() => {
+    fetch("/api/auth/session")
+      .then((res) => res.json())
+      .then((res) => {
+        if (res.ok && res.data?.user) {
+          setUser(res.data.user);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Debounced search suggestion query
+  React.useEffect(() => {
+    if (query.trim().length < 2) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(query.trim())}`);
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.data?.products)) {
+          setSuggestions(data.data.products);
+          setIsSuggestOpen(true);
+        }
+      } catch {
+        // ignore search error
+      }
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // Click outside to close suggestion dropdown
+  React.useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setIsSuggestOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setQuery(val);
+    if (val.trim().length < 2) {
+      setSuggestions([]);
+      setIsSuggestOpen(false);
+    }
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (query.trim()) {
+      setIsSuggestOpen(false);
+      router.push(`/products?q=${encodeURIComponent(query.trim())}`);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      setIsUserMenuOpen(false);
+      router.refresh();
+    } catch {
+      // ignore logout failure
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-40 bg-ink shadow-md">
+      <div className="container-page flex h-16 items-center justify-between gap-3 md:gap-6">
+        {/* Left: Mobile hamburger & Logo */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="grid size-9 place-items-center rounded-control text-white hover:bg-white/10 md:hidden"
+            aria-label="Toggle mobile menu"
+          >
+            {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+
+          <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="GM Garments home">
+            <span className="grid size-9 place-items-center rounded-control border border-gold bg-black text-xs font-black tracking-wider text-white shadow-sm">
+              GM
+            </span>
+            <div className="hidden sm:block">
+              <span className="block text-sm font-extrabold tracking-tight text-white leading-tight">
+                GM Garments
+              </span>
+              <span className="flex items-center gap-1 text-[10px] font-semibold text-gold">
+                <span>Explore</span>
+                <Sparkles className="size-2.5 text-primary" />
+                <span className="text-primary font-bold">Plus</span>
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        {/* Center: Wide Flipkart Search Bar with Live Suggestions */}
+        <div ref={searchContainerRef} className="relative flex-1 max-w-2xl">
+          <form onSubmit={handleSearchSubmit} className="relative flex w-full items-center">
+            <input
+              type="search"
+              value={query}
+              onChange={handleSearchChange}
+              onFocus={() => {
+                if (suggestions.length > 0) setIsSuggestOpen(true);
+              }}
+              placeholder="Search for clothing, footwear, yoga mats, bags & 1,000+ products..."
+              className="w-full rounded-control border border-transparent bg-surface py-2.5 pl-4 pr-10 text-xs font-medium text-ink placeholder:text-muted/70 focus:border-gold focus:bg-white focus:outline-none md:text-sm"
+            />
+            <button
+              type="submit"
+              className="absolute right-1 grid size-8 place-items-center rounded-control text-muted hover:text-ink"
+              aria-label="Submit search"
+            >
+              <Search className="size-4" />
+            </button>
+          </form>
+
+          {/* Autocomplete Dropdown */}
+          {isSuggestOpen && suggestions.length > 0 ? (
+            <div className="absolute left-0 right-0 top-full mt-1.5 max-h-96 overflow-y-auto rounded-card border border-line bg-surface p-2 shadow-2xl animate-in fade-in duration-150">
+              <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                Products &amp; Collections
+              </div>
+              <div className="divide-y divide-line">
+                {suggestions.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/products/${item.slug}`}
+                    onClick={() => setIsSuggestOpen(false)}
+                    className="flex items-center gap-3 p-2 rounded-control hover:bg-page transition-colors"
+                  >
+                    <div className="relative size-12 shrink-0 overflow-hidden rounded-control border border-line bg-page">
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.name}
+                        fill
+                        className="object-contain p-0.5"
+                        sizes="48px"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      {item.brandName ? (
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
+                          {item.brandName}
+                        </p>
+                      ) : null}
+                      <p className="truncate text-xs font-semibold text-ink">{item.name}</p>
+                      <p className="text-[11px] text-muted truncate">in {item.categoryName}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-xs font-bold text-ink">{formatPaise(item.minPricePaise)}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleSearchSubmit}
+                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-control bg-page py-2 text-xs font-bold text-ink hover:bg-line/50"
+              >
+                <span>See all results for &quot;{query}&quot;</span>
+                <ArrowRight className="size-3.5" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Right: Account, Cart & Admin link */}
+        <div className="flex items-center gap-2 md:gap-4 shrink-0">
+          {/* User Account */}
+          <div className="relative">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control px-2.5 text-xs font-bold text-white hover:bg-white/10"
+              >
+                <User className="size-4 text-gold" />
+                <span className="max-w-[100px] truncate hidden md:inline">
+                  {user.name || user.phone || "Account"}
+                </span>
+                <ChevronDown className="size-3 text-muted" />
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-surface px-4 text-xs font-bold text-ink hover:bg-primary transition-colors"
+              >
+                <User className="size-3.5" />
+                <span>Login</span>
+              </Link>
+            )}
+
+            {/* User Dropdown */}
+            {isUserMenuOpen && user ? (
+              <div className="absolute right-0 top-full mt-2 w-48 rounded-card border border-line bg-surface p-1.5 shadow-xl animate-in fade-in duration-150">
+                <div className="border-b border-line px-3 py-2 text-xs">
+                  <p className="font-bold text-ink">{user.name || "Customer"}</p>
+                  <p className="text-[11px] text-muted truncate">{user.phone || user.email}</p>
+                </div>
+                <div className="py-1">
+                  <Link
+                    href="/account"
+                    onClick={() => setIsUserMenuOpen(false)}
+                    className="block rounded-control px-3 py-1.5 text-xs font-medium text-ink hover:bg-page"
+                  >
+                    My Profile
+                  </Link>
+                  <Link
+                    href="/account"
+                    onClick={() => setIsUserMenuOpen(false)}
+                    className="block rounded-control px-3 py-1.5 text-xs font-medium text-ink hover:bg-page"
+                  >
+                    Orders &amp; History
+                  </Link>
+                </div>
+                <div className="border-t border-line pt-1">
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="flex w-full items-center rounded-control px-3 py-1.5 text-left text-xs font-semibold text-danger hover:bg-danger/10"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Cart Icon & Count Badge */}
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="relative inline-flex min-h-10 items-center gap-2 rounded-control px-2 text-white hover:bg-white/10"
+            aria-label={`Shopping cart with ${totalQuantity} items`}
+          >
+            <div className="relative">
+              <ShoppingBag className="size-5 text-white" />
+              {totalQuantity > 0 ? (
+                <span className="absolute -right-2 -top-2 flex size-4.5 items-center justify-center rounded-full bg-primary text-[10px] font-black text-ink">
+                  {totalQuantity > 99 ? "99+" : totalQuantity}
+                </span>
+              ) : null}
+            </div>
+            <span className="hidden text-xs font-bold md:inline">Cart</span>
+          </button>
+
+          {/* Admin link */}
+          <Link
+            href="/admin"
+            className="hidden lg:inline-flex text-xs font-medium text-white/60 hover:text-white"
+          >
+            Admin
+          </Link>
+        </div>
+      </div>
+
+      {/* Mobile Drawer */}
+      {isMobileMenuOpen ? (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-black/60"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex h-full w-4/5 max-w-xs flex-col bg-surface p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line pb-4">
+              <span className="text-sm font-bold text-ink">Browse GM Garments</span>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="grid size-8 place-items-center rounded-control hover:bg-page"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+            <nav className="mt-4 flex-1 space-y-2 overflow-y-auto">
+              <Link
+                href="/products?category=men"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="block rounded-control p-2.5 text-sm font-bold text-ink hover:bg-page"
+              >
+                Men&apos;s Fashion
+              </Link>
+              <Link
+                href="/products?category=women"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="block rounded-control p-2.5 text-sm font-bold text-ink hover:bg-page"
+              >
+                Women&apos;s Fashion
+              </Link>
+              <Link
+                href="/products?category=activewear-fitness"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="block rounded-control p-2.5 text-sm font-bold text-ink hover:bg-page"
+              >
+                Activewear &amp; Fitness
+              </Link>
+              <Link
+                href="/products?category=yoga-mats-props"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="block rounded-control p-2.5 text-sm font-bold text-ink hover:bg-page"
+              >
+                ZenFlex Yoga Mats &amp; Props
+              </Link>
+              <Link
+                href="/products?category=footwear"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="block rounded-control p-2.5 text-sm font-bold text-ink hover:bg-page"
+              >
+                Footwear &amp; Shoes
+              </Link>
+              <Link
+                href="/products?category=bags-luggage"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="block rounded-control p-2.5 text-sm font-bold text-ink hover:bg-page"
+              >
+                Bags &amp; Backpacks
+              </Link>
+              <div className="border-t border-line pt-3 mt-4">
+                <Link
+                  href="/products?discount=20"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 rounded-control p-2.5 text-sm font-bold text-success hover:bg-page"
+                >
+                  <Sparkles className="size-4" />
+                  Deals &amp; Special Offers
+                </Link>
+              </div>
+            </nav>
+            <div className="border-t border-line pt-4">
+              <Link
+                href="/login"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex w-full items-center justify-center rounded-control bg-primary py-2.5 text-xs font-bold text-ink"
+              >
+                {user ? "View Account" : "Login with OTP"}
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </header>
+  );
+}

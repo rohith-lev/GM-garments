@@ -30,3 +30,4 @@ describe("Pricing and Money Calculations", () => {
     assert.ok(withPaise.includes("999.50"));
   });
 });
+
