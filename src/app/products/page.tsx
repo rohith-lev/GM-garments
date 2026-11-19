@@ -327,16 +327,16 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   { label: "Customer Rating", value: "rating" },
                   { label: "Newest First", value: "newest" },
                 ].map((s) => (
-                  <Link
-                    key={s.value}
-                    href={createFilterUrl({ sort: s.value })}
-                    className={cn(
-                      "shrink-0 rounded-control px-2.5 py-1.5 font-semibold transition-colors",
-                      sort === s.value
-                        ? "bg-ink text-white"
-                        : "text-muted hover:text-ink hover:bg-page",
-                    )}
-                  >
+                    <Link
+                      key={s.value}
+                      href={createFilterUrl({ sort: s.value })}
+                      className={cn(
+                        "shrink-0 rounded-full px-3 py-1.5 font-semibold transition-all",
+                        sort === s.value
+                          ? "bg-gold text-charcoal font-bold shadow-xs"
+                          : "text-muted hover:text-charcoal hover:bg-cream",
+                      )}
+                    >
                     {s.label}
                   </Link>
                 ))}

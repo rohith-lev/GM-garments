@@ -226,7 +226,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
             type="button"
             disabled={!inStock}
             onClick={handleAddToCart}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-bold text-ink transition-transform hover:scale-[1.02] hover:bg-primary/95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-gold px-5 text-sm font-bold text-charcoal shadow-sm transition-transform hover:scale-[1.02] hover:bg-gold-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ShoppingBag className="size-4.5" />
             <span>ADD TO CART</span>
@@ -235,7 +235,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
             type="button"
             disabled={!inStock}
             onClick={handleBuyNow}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-ink px-5 text-sm font-bold text-white transition-transform hover:scale-[1.02] hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#17191F] px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.02] hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Zap className="size-4.5 text-gold" />
             <span>BUY NOW</span>
@@ -485,12 +485,12 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
       </div>
 
       {/* Mobile Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-line bg-surface p-2 shadow-2xl sm:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-line bg-white p-2.5 shadow-2xl sm:hidden">
         <button
           type="button"
           disabled={!inStock}
           onClick={handleAddToCart}
-          className="flex-1 rounded-control bg-primary py-3 text-xs font-bold text-ink mr-2 disabled:opacity-50"
+          className="flex-1 rounded-full bg-gold py-3 text-xs font-bold text-charcoal mr-2 disabled:opacity-50 shadow-sm"
         >
           ADD TO CART
         </button>
@@ -498,7 +498,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
           type="button"
           disabled={!inStock}
           onClick={handleBuyNow}
-          className="flex-1 rounded-control bg-ink py-3 text-xs font-bold text-white disabled:opacity-50"
+          className="flex-1 rounded-full bg-[#17191F] py-3 text-xs font-bold text-white disabled:opacity-50 shadow-sm"
         >
           BUY NOW
         </button>

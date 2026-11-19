@@ -1,6 +1,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Heart } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Price, RatingPill } from "@/components/ui/price";
@@ -36,7 +37,7 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        "group relative overflow-hidden rounded-card border border-line bg-surface transition-colors duration-200 hover:border-gold",
+        "group relative overflow-hidden rounded-2xl border border-line bg-white shadow-soft transition-all duration-200 hover:border-gold hover:shadow-card",
         className,
       )}
     >
@@ -100,9 +101,19 @@ export function ProductCard({
         </div>
       </Link>
 
-      {wishlistAction ? (
-        <div className="absolute right-1.5 top-1.5 z-10">{wishlistAction}</div>
-      ) : null}
+      <div className="absolute right-2 top-2 z-10">
+        {wishlistAction ? (
+          wishlistAction
+        ) : (
+          <button
+            type="button"
+            className="grid size-8 place-items-center rounded-full border border-line bg-white/90 text-charcoal shadow-xs backdrop-blur-sm transition-transform hover:scale-110 hover:text-danger hover:border-danger/30"
+            aria-label={`Save ${product.name} to wishlist`}
+          >
+            <Heart className="size-4" />
+          </button>
+        )}
+      </div>
     </article>
   );
 }

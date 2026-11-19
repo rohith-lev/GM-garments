@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Search, ShoppingBag, User, Menu, X, ChevronDown, ArrowRight, Sparkles } from "lucide-react";
+import { Search, ShoppingBag, User, Menu, X, ChevronDown, ArrowRight, Sparkles, Tag, Truck } from "lucide-react";
 
 import { useCart } from "@/components/cart/cart-context";
 import { formatPaise } from "@/lib/pricing/money";
@@ -113,55 +113,70 @@ export function StorefrontHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-ink shadow-md">
-      <div className="container-page flex h-16 items-center justify-between gap-3 md:gap-6">
-        {/* Left: Mobile hamburger & Logo */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="grid size-9 place-items-center rounded-control text-white hover:bg-white/10 md:hidden"
-            aria-label="Toggle mobile menu"
-          >
-            {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
-
-          <Link href="/" className="flex items-center gap-3 shrink-0" aria-label="GM Garments home">
-            {/* Desktop Brand Full Lockup */}
-            <div className="hidden sm:flex items-center">
-              <Image
-                src="/brand/gm-logo-full.png"
-                alt="GM GARMENTS - One Stop For Surplus Garments - Tirupur"
-                width={200}
-                height={50}
-                priority
-                className="h-9 w-auto object-contain"
-              />
-            </div>
-            {/* Mobile Mark & Initials */}
-            <div className="flex sm:hidden items-center gap-2">
-              <Image
-                src="/brand/gm-symbol.png"
-                alt="GM Garments"
-                width={60}
-                height={30}
-                priority
-                className="h-7 w-auto object-contain"
-              />
-              <div className="flex flex-col">
-                <span className="text-[11px] font-black tracking-wider text-white uppercase leading-none">
-                  GM GARMENTS
-                </span>
-                <span className="text-[8px] font-bold text-primary tracking-tight">
-                  Tirupur Surplus
-                </span>
-              </div>
-            </div>
-          </Link>
+    <>
+      {/* Top Announcement Strip */}
+      <div className="border-b border-line bg-[#FFF9EC] py-1.5 text-xs text-charcoal">
+        <div className="container-page flex items-center justify-between text-[11px] font-medium">
+          <div className="flex items-center gap-1.5 text-charcoal">
+            <Tag className="size-3.5 text-gold-dark" />
+            <span>Premium Quality &bull; Best Prices</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-charcoal">
+            <Truck className="size-3.5 text-gold-dark" />
+            <span>Free Express Delivery on orders above ₹999</span>
+          </div>
         </div>
+      </div>
 
-        {/* Center: Wide Flipkart Search Bar with Live Suggestions */}
-        <div ref={searchContainerRef} className="relative flex-1 max-w-2xl">
+      <header className="sticky top-0 z-40 bg-white border-b border-line shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+        <div className="container-page flex h-16 md:h-20 items-center justify-between gap-3 md:gap-6">
+          {/* Left: Mobile hamburger & Logo */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="grid size-9 place-items-center rounded-control text-charcoal hover:bg-cream md:hidden"
+              aria-label="Toggle mobile menu"
+            >
+              {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
+
+            <Link href="/" className="flex items-center gap-3 shrink-0" aria-label="GM Garments home">
+              {/* Desktop Brand Full Lockup (White Background Optimized) */}
+              <div className="hidden sm:flex items-center">
+                <Image
+                  src="/brand/gm-logo-light-bg.png"
+                  alt="GM GARMENTS - One Stop For Surplus Garments - Tirupur"
+                  width={220}
+                  height={56}
+                  priority
+                  className="h-10 md:h-11 w-auto object-contain"
+                />
+              </div>
+              {/* Mobile Mark & Initials */}
+              <div className="flex sm:hidden items-center gap-2">
+                <Image
+                  src="/brand/gm-symbol-light-bg.png"
+                  alt="GM Garments"
+                  width={60}
+                  height={30}
+                  priority
+                  className="h-7 w-auto object-contain"
+                />
+                <div className="flex flex-col">
+                  <span className="text-[11px] font-black tracking-wider text-charcoal uppercase leading-none">
+                    GM GARMENTS
+                  </span>
+                  <span className="text-[8px] font-bold text-gold-dark tracking-tight">
+                    Tirupur Surplus
+                  </span>
+                </div>
+              </div>
+            </Link>
+          </div>
+
+        {/* Center: Rounded Pill Search Bar with Live Suggestions */}
+        <div ref={searchContainerRef} className="relative flex-1 max-w-xl">
           <form onSubmit={handleSearchSubmit} className="relative flex w-full items-center">
             <input
               type="search"
@@ -171,11 +186,11 @@ export function StorefrontHeader() {
                 if (suggestions.length > 0) setIsSuggestOpen(true);
               }}
               placeholder="Search for clothing, footwear, yoga mats, bags & 1,000+ products..."
-              className="w-full rounded-control border border-transparent bg-surface py-2.5 pl-4 pr-10 text-xs font-medium text-ink placeholder:text-muted/70 focus:border-gold focus:bg-white focus:outline-none md:text-sm"
+              className="w-full rounded-full border border-line bg-white py-2.5 pl-5 pr-11 text-xs font-medium text-charcoal placeholder:text-muted/70 transition-all focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20 md:text-sm"
             />
             <button
               type="submit"
-              className="absolute right-1 grid size-8 place-items-center rounded-control text-muted hover:text-ink"
+              className="absolute right-2 grid size-8 place-items-center rounded-full text-muted hover:text-charcoal hover:bg-cream transition-colors"
               aria-label="Submit search"
             >
               <Search className="size-4" />
@@ -184,7 +199,7 @@ export function StorefrontHeader() {
 
           {/* Autocomplete Dropdown */}
           {isSuggestOpen && suggestions.length > 0 ? (
-            <div className="absolute left-0 right-0 top-full mt-1.5 max-h-96 overflow-y-auto rounded-card border border-line bg-surface p-2 shadow-2xl animate-in fade-in duration-150">
+            <div className="absolute left-0 right-0 top-full mt-2 max-h-96 overflow-y-auto rounded-card border border-line bg-white p-2 shadow-2xl animate-in fade-in duration-150">
               <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
                 Products &amp; Collections
               </div>
@@ -194,9 +209,9 @@ export function StorefrontHeader() {
                     key={item.id}
                     href={`/products/${item.slug}`}
                     onClick={() => setIsSuggestOpen(false)}
-                    className="flex items-center gap-3 p-2 rounded-control hover:bg-page transition-colors"
+                    className="flex items-center gap-3 p-2 rounded-control hover:bg-cream transition-colors"
                   >
-                    <div className="relative size-12 shrink-0 overflow-hidden rounded-control border border-line bg-page">
+                    <div className="relative size-12 shrink-0 overflow-hidden rounded-control border border-line bg-white">
                       <Image
                         src={item.imageUrl}
                         alt={item.name}
@@ -211,11 +226,11 @@ export function StorefrontHeader() {
                           {item.brandName}
                         </p>
                       ) : null}
-                      <p className="truncate text-xs font-semibold text-ink">{item.name}</p>
+                      <p className="truncate text-xs font-semibold text-charcoal">{item.name}</p>
                       <p className="text-[11px] text-muted truncate">in {item.categoryName}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="text-xs font-bold text-ink">{formatPaise(item.minPricePaise)}</span>
+                      <span className="text-xs font-bold text-charcoal">{formatPaise(item.minPricePaise)}</span>
                     </div>
                   </Link>
                 ))}
@@ -223,7 +238,7 @@ export function StorefrontHeader() {
               <button
                 type="button"
                 onClick={handleSearchSubmit}
-                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-control bg-page py-2 text-xs font-bold text-ink hover:bg-line/50"
+                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-full bg-cream py-2 text-xs font-bold text-charcoal hover:bg-gold-soft transition-colors"
               >
                 <span>See all results for &quot;{query}&quot;</span>
                 <ArrowRight className="size-3.5" />
@@ -232,17 +247,17 @@ export function StorefrontHeader() {
           ) : null}
         </div>
 
-        {/* Right: Account, Cart & Admin link */}
+        {/* Right: Golden Login CTA, Cart & Admin link */}
         <div className="flex items-center gap-2 md:gap-4 shrink-0">
-          {/* User Account */}
+          {/* User Account Button */}
           <div className="relative">
             {user ? (
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-control px-2.5 text-xs font-bold text-white hover:bg-white/10"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-charcoal hover:bg-cream transition-colors"
               >
-                <User className="size-4 text-gold" />
+                <User className="size-4 text-gold-dark" />
                 <span className="max-w-[100px] truncate hidden md:inline">
                   {user.name || user.phone || "Account"}
                 </span>
@@ -251,32 +266,32 @@ export function StorefrontHeader() {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-surface px-4 text-xs font-bold text-ink hover:bg-primary transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-bold text-charcoal shadow-sm hover:bg-gold-dark transition-all"
               >
-                <User className="size-3.5" />
+                <User className="size-3.5 text-charcoal" />
                 <span>Login</span>
               </Link>
             )}
 
             {/* User Dropdown */}
             {isUserMenuOpen && user ? (
-              <div className="absolute right-0 top-full mt-2 w-48 rounded-card border border-line bg-surface p-1.5 shadow-xl animate-in fade-in duration-150">
+              <div className="absolute right-0 top-full mt-2 w-48 rounded-card border border-line bg-white p-1.5 shadow-xl animate-in fade-in duration-150">
                 <div className="border-b border-line px-3 py-2 text-xs">
-                  <p className="font-bold text-ink">{user.name || "Customer"}</p>
+                  <p className="font-bold text-charcoal">{user.name || "Customer"}</p>
                   <p className="text-[11px] text-muted truncate">{user.phone || user.email}</p>
                 </div>
                 <div className="py-1">
                   <Link
                     href="/account"
                     onClick={() => setIsUserMenuOpen(false)}
-                    className="block rounded-control px-3 py-1.5 text-xs font-medium text-ink hover:bg-page"
+                    className="block rounded-control px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-cream"
                   >
                     My Profile
                   </Link>
                   <Link
                     href="/account"
                     onClick={() => setIsUserMenuOpen(false)}
-                    className="block rounded-control px-3 py-1.5 text-xs font-medium text-ink hover:bg-page"
+                    className="block rounded-control px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-cream"
                   >
                     Orders &amp; History
                   </Link>
@@ -294,33 +309,39 @@ export function StorefrontHeader() {
             ) : null}
           </div>
 
-          {/* Cart Icon & Count Badge */}
+          {/* Cart Trigger with Pill and Golden Badge */}
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="relative inline-flex min-h-10 items-center gap-2 rounded-control px-2 text-white hover:bg-white/10"
-            aria-label={`Shopping cart with ${totalQuantity} items`}
+            className="relative flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-charcoal hover:bg-cream transition-colors"
+            aria-label="View shopping cart"
           >
             <div className="relative">
-              <ShoppingBag className="size-5 text-white" />
+              <ShoppingBag className="size-5 text-charcoal" />
               {totalQuantity > 0 ? (
-                <span className="absolute -right-2 -top-2 flex size-4.5 items-center justify-center rounded-full bg-primary text-[10px] font-black text-ink">
+                <span className="absolute -right-2 -top-2 flex size-4 items-center justify-center rounded-full bg-gold text-[10px] font-black text-charcoal shadow-sm">
                   {totalQuantity > 99 ? "99+" : totalQuantity}
                 </span>
-              ) : null}
+              ) : (
+                <span className="absolute -right-2 -top-2 flex size-4 items-center justify-center rounded-full bg-gold-soft text-[9px] font-bold text-charcoal">
+                  0
+                </span>
+              )}
             </div>
-            <span className="hidden text-xs font-bold md:inline">Cart</span>
+            <span className="hidden md:inline font-bold">Cart</span>
           </button>
 
-          {/* Admin link */}
+          {/* Admin Portal Shortcut */}
           <Link
             href="/admin"
-            className="hidden lg:inline-flex text-xs font-medium text-white/60 hover:text-white"
+            className="hidden items-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium text-muted hover:text-charcoal hover:bg-cream transition-colors md:flex"
           >
-            Admin
+            <span>Admin</span>
+            <ChevronDown className="size-3" />
           </Link>
         </div>
       </div>
+    </header>
 
       {/* Mobile Drawer */}
       {isMobileMenuOpen ? (
@@ -330,21 +351,21 @@ export function StorefrontHeader() {
             onClick={() => setIsMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 flex h-full w-4/5 max-w-xs flex-col bg-surface shadow-2xl">
-            <div className="flex items-center justify-between bg-ink p-4 text-white">
+          <div className="relative z-10 flex h-full w-4/5 max-w-xs flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line bg-cream p-4 text-charcoal">
               <div className="flex items-center gap-2">
                 <Image
-                  src="/brand/gm-symbol.png"
+                  src="/brand/gm-symbol-light-bg.png"
                   alt="GM"
                   width={48}
                   height={24}
                   className="h-6 w-auto object-contain"
                 />
                 <div>
-                  <span className="block text-xs font-black uppercase tracking-wider text-white">
+                  <span className="block text-xs font-black uppercase tracking-wider text-charcoal">
                     GM GARMENTS
                   </span>
-                  <span className="block text-[8px] font-bold text-primary">
+                  <span className="block text-[8px] font-bold text-gold-dark">
                     Surplus Garments · Tirupur
                   </span>
                 </div>
@@ -352,7 +373,7 @@ export function StorefrontHeader() {
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="grid size-8 place-items-center rounded-control text-white/80 hover:bg-white/10"
+                className="grid size-8 place-items-center rounded-full text-charcoal hover:bg-gold-soft"
               >
                 <X className="size-5" />
               </button>
@@ -415,7 +436,7 @@ export function StorefrontHeader() {
               <Link
                 href="/login"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex w-full items-center justify-center rounded-control bg-primary py-2.5 text-xs font-bold text-ink"
+                className="flex w-full items-center justify-center rounded-full bg-gold py-2.5 text-xs font-bold text-charcoal shadow-sm hover:bg-gold-dark"
               >
                 {user ? "View Account" : "Login with OTP"}
               </Link>
@@ -423,6 +444,6 @@ export function StorefrontHeader() {
           </div>
         </div>
       ) : null}
-    </header>
+    </>
   );
 }

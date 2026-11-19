@@ -124,24 +124,24 @@ export default async function HomePage() {
           ))}
         </ProductRow>
 
-        {/* 8. Promotional Offer Callout Card */}
+        {/* 8. Promotional Offer Callout Card (Premium Cream & Gold) */}
         <section className="container-page py-6">
-          <div className="flex flex-col md:flex-row items-center justify-between rounded-card border border-gold/40 bg-gradient-to-r from-neutral-900 to-black p-6 md:p-8 text-white shadow-md gap-4">
+          <div className="flex flex-col md:flex-row items-center justify-between rounded-2xl border border-gold-soft bg-gradient-to-r from-[#FFF9EC] via-[#FFFDF7] to-[#FFF5DC] p-6 md:p-8 text-charcoal shadow-soft gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/60 bg-gold/10 px-3 py-1 text-xs font-bold text-gold uppercase tracking-wider">
-                <Sparkles className="size-3 text-primary" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-charcoal uppercase tracking-wider">
+                <Sparkles className="size-3 text-gold-dark" />
                 Featured Offer
               </span>
-              <h3 className="mt-2 text-xl font-bold sm:text-2xl">
-                Flat 20% Off on Festive Wear & Signature Collections
+              <h3 className="mt-2 text-xl font-black sm:text-2xl text-charcoal">
+                Flat 20% Off on Festive Wear &amp; Surplus Collections
               </h3>
-              <p className="mt-1 text-xs text-white/70 sm:text-sm">
-                Use code <strong className="text-primary font-bold">FESTIVE20</strong> at checkout for orders above ₹1,999.
+              <p className="mt-1 text-xs text-muted sm:text-sm">
+                Use coupon code <strong className="text-charcoal font-black">FESTIVE20</strong> at checkout for orders above ₹1,999.
               </p>
             </div>
             <Link
               href="/products?discount=20"
-              className="shrink-0 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-6 text-xs font-bold text-ink hover:bg-primary/90 transition-transform hover:scale-105"
+              className="shrink-0 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gold px-6 text-xs font-bold text-charcoal hover:bg-gold-dark transition-transform hover:scale-105 shadow-sm"
             >
               <span>SHOP FESTIVE DEALS</span>
               <ArrowRight className="size-4" />

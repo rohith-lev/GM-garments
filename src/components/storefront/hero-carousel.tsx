@@ -45,18 +45,16 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
   if (!banners || banners.length === 0) return null;
 
   return (
-    <div className="relative group overflow-hidden bg-ink py-2 md:py-4">
+    <div className="relative group overflow-hidden bg-white py-3 md:py-6">
       <div className="container-page relative">
-        <div className="overflow-hidden rounded-card" ref={emblaRef}>
+        <div className="overflow-hidden rounded-2xl border border-line shadow-soft" ref={emblaRef}>
           <div className="flex">
             {banners.map((banner, index) => {
               const bgGradients = [
-                "from-neutral-900 via-zinc-800 to-black border-gold/40",
-                "from-emerald-950 via-zinc-900 to-black border-emerald-500/30",
-                "from-indigo-950 via-zinc-900 to-black border-indigo-500/30",
-                "from-amber-950 via-zinc-900 to-black border-gold/40",
-                "from-cyan-950 via-zinc-900 to-black border-cyan-500/30",
-                "from-rose-950 via-zinc-900 to-black border-rose-500/30",
+                "from-[#FFF9EC] via-[#FFFDF7] to-[#FFF5DC] border-[#FFE59A]/60",
+                "from-[#F4F9F4] via-[#FAFCFA] to-[#E8F5E9] border-emerald-200/60",
+                "from-[#F4F6FB] via-[#F8F9FD] to-[#EBF0FA] border-blue-200/60",
+                "from-[#FFF9EC] via-[#FFFBF2] to-[#FFECD1] border-amber-200/60",
               ];
               const gradientClass = bgGradients[index % bgGradients.length];
 
@@ -67,21 +65,22 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
                 >
                   <div
                     className={cn(
-                      "relative flex min-h-[200px] flex-col justify-between overflow-hidden rounded-card border bg-gradient-to-r p-6 sm:min-h-[260px] md:min-h-[320px] md:p-12",
+                      "relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-gradient-to-r p-6 sm:min-h-[280px] md:min-h-[340px] md:p-12",
                       gradientClass,
                     )}
                   >
-                    {/* Background visual element */}
-                    <div className="pointer-events-none absolute -right-10 -top-10 size-72 rounded-full bg-gold/10 blur-3xl" />
+                    {/* Background subtle geometric shapes matching GM style */}
+                    <div className="pointer-events-none absolute -right-16 -bottom-16 size-80 rounded-full bg-gold/10 blur-2xl" />
+                    <div className="pointer-events-none absolute right-1/4 -top-12 size-48 rounded-full bg-gold-soft/20 blur-xl" />
 
                     <div className="relative z-10 max-w-xl">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/60 bg-gold/10 px-3 py-1 text-[11px] font-bold text-gold uppercase tracking-wider">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1 text-[11px] font-bold text-charcoal uppercase tracking-wider shadow-xs">
                         ★ Special GM Feature
                       </span>
-                      <h2 className="mt-3 text-xl font-black tracking-tight text-white sm:text-3xl md:text-4xl md:leading-tight">
+                      <h2 className="mt-3 text-2xl font-black tracking-tight text-charcoal sm:text-3xl md:text-4xl md:leading-tight">
                         {banner.title}
                       </h2>
-                      <p className="mt-2 text-xs text-white/80 sm:text-sm max-w-md line-clamp-2">
+                      <p className="mt-2 text-xs text-muted sm:text-sm max-w-md line-clamp-2">
                         {banner.altText}
                       </p>
                     </div>
@@ -89,7 +88,7 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
                     <div className="relative z-10 mt-6">
                       <Link
                         href={banner.linkUrl || "/products"}
-                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-primary px-5 text-xs font-bold text-ink transition-transform hover:scale-105 hover:bg-primary/95 sm:min-h-11 sm:text-sm"
+                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-gold px-6 text-xs font-bold text-charcoal shadow-sm transition-all hover:bg-gold-dark hover:shadow-md sm:min-h-11 sm:text-sm"
                       >
                         <span>Explore Collection</span>
                         <ArrowRight className="size-4" />
@@ -102,11 +101,11 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
           </div>
         </div>
 
-        {/* Prev / Next Buttons */}
+        {/* Prev / Next Buttons (Circular with shadow) */}
         <button
           type="button"
           onClick={() => emblaApi?.scrollPrev()}
-          className="absolute left-6 top-1/2 -translate-y-1/2 grid size-10 place-items-center rounded-full bg-white/90 text-ink shadow-lg opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white"
+          className="absolute left-2 md:left-6 top-1/2 -translate-y-1/2 grid size-10 place-items-center rounded-full border border-line bg-white/95 text-charcoal shadow-md backdrop-blur-sm transition-all hover:bg-cream hover:scale-105"
           aria-label="Previous banner"
         >
           <ChevronLeft className="size-5" />
@@ -114,7 +113,7 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
         <button
           type="button"
           onClick={() => emblaApi?.scrollNext()}
-          className="absolute right-6 top-1/2 -translate-y-1/2 grid size-10 place-items-center rounded-full bg-white/90 text-ink shadow-lg opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white"
+          className="absolute right-2 md:right-6 top-1/2 -translate-y-1/2 grid size-10 place-items-center rounded-full border border-line bg-white/95 text-charcoal shadow-md backdrop-blur-sm transition-all hover:bg-cream hover:scale-105"
           aria-label="Next banner"
         >
           <ChevronRight className="size-5" />
@@ -128,8 +127,8 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
               type="button"
               onClick={() => emblaApi?.scrollTo(i)}
               className={cn(
-                "h-1.5 rounded-full transition-all duration-300",
-                selectedIndex === i ? "w-6 bg-gold" : "w-1.5 bg-white/40",
+                "h-2 rounded-full transition-all duration-300",
+                selectedIndex === i ? "w-6 bg-gold" : "w-2 bg-charcoal/20 hover:bg-charcoal/40",
               )}
               aria-label={`Go to slide ${i + 1}`}
             />

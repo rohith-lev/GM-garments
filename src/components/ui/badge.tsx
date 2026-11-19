@@ -15,15 +15,15 @@ type BadgeVariant =
   | "status";
 
 const variants: Record<BadgeVariant, string> = {
-  offer: "bg-ink text-primary",
-  discount: "bg-success/10 text-success-text",
-  neutral: "bg-page text-muted",
-  stock: "bg-primary-soft text-ink",
-  "out-of-stock": "bg-page text-muted",
+  offer: "bg-gold text-charcoal font-bold shadow-xs",
+  discount: "bg-gold text-charcoal font-bold shadow-xs",
+  neutral: "bg-cream text-muted font-medium",
+  stock: "bg-gold-soft text-charcoal font-bold",
+  "out-of-stock": "bg-line text-muted",
   success: "bg-success/10 text-success-text",
   danger: "bg-danger/10 text-danger",
-  gold: "border border-gold/40 bg-primary-soft text-ink",
-  status: "border border-line bg-surface text-ink",
+  gold: "border border-gold bg-gold-soft text-charcoal font-bold",
+  status: "border border-line bg-white text-charcoal",
 };
 
 export type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {

@@ -5,12 +5,15 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-ink: var(--ink);
+  --color-charcoal: var(--charcoal);
   --color-surface: var(--white);
   --color-page: var(--page);
+  --color-cream: var(--cream);
   --color-line: var(--line);
   --color-muted: var(--muted);
   --color-gold: var(--gold);
   --color-gold-dark: var(--gold-dark);
+  --color-gold-soft: var(--gold-soft);
   --color-primary: var(--yellow);
   --color-primary-soft: var(--yellow-light);
   --color-success: var(--success);
@@ -32,10 +35,13 @@
   --text-3xl: 2rem;
   --text-3xl--line-height: 2.5rem;
 
-  --radius-control: 4px;
-  --radius-card: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
 
-  --shadow-overlay: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-overlay: 0 4px 20px rgba(0, 0, 0, 0.08);
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
 @layer base {

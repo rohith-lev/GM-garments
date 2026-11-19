@@ -192,7 +192,7 @@ export function CartSheet() {
             <Link
               href="/login"
               onClick={() => setIsCartOpen(false)}
-              className="mt-4 flex w-full min-h-12 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-bold text-ink transition-colors hover:bg-primary/90"
+              className="mt-4 flex w-full min-h-12 items-center justify-center gap-2 rounded-full bg-gold px-5 text-sm font-bold text-charcoal shadow-sm transition-all hover:bg-gold-dark"
             >
               PROCEED TO BUY ({totalQuantity} ITEMS)
               <ArrowRight className="size-4" />

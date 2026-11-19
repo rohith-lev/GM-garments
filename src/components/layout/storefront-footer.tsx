@@ -4,47 +4,47 @@ import { ShieldCheck, Truck, CreditCard, Award, MapPin, Mail, Phone } from "luci
 
 export function StorefrontFooter() {
   return (
-    <footer className="mt-16 border-t border-line bg-ink text-white/80">
-      {/* Brand Trust Strip */}
-      <div className="border-b border-white/10 bg-black/30 py-6">
+    <footer className="mt-16 border-t border-line bg-[#17191F] text-white/80">
+      {/* Brand Trust Strip (Warm Cream & Soft Gold) */}
+      <div className="border-b border-line bg-[#FFF9EC] py-6 text-charcoal">
         <div className="container-page grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-control bg-white/5 text-primary">
-              <Award className="size-5" />
+            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+              <Award className="size-5 text-gold-dark" />
             </div>
             <div>
-              <p className="text-xs font-bold text-white">Tirupur Export Surplus</p>
-              <p className="text-[11px] text-white/60">Factory-direct 100% genuine</p>
+              <p className="text-xs font-bold text-charcoal">Tirupur Export Surplus</p>
+              <p className="text-[11px] text-muted">Factory-direct 100% genuine</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-control bg-white/5 text-primary">
-              <CreditCard className="size-5" />
+            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+              <CreditCard className="size-5 text-gold-dark" />
             </div>
             <div>
-              <p className="text-xs font-bold text-white">100% Online Payment</p>
-              <p className="text-[11px] text-white/60">Razorpay UPI &amp; Cards</p>
+              <p className="text-xs font-bold text-charcoal">100% Online Payment</p>
+              <p className="text-[11px] text-muted">Razorpay UPI &amp; Cards</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-control bg-white/5 text-primary">
-              <Truck className="size-5" />
+            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+              <Truck className="size-5 text-gold-dark" />
             </div>
             <div>
-              <p className="text-xs font-bold text-white">Fast Nationwide Delivery</p>
-              <p className="text-[11px] text-white/60">Serviceable to 25,000+ PINs</p>
+              <p className="text-xs font-bold text-charcoal">Fast Nationwide Delivery</p>
+              <p className="text-[11px] text-muted">Serviceable to 25,000+ PINs</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-control bg-white/5 text-primary">
-              <ShieldCheck className="size-5" />
+            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
+              <ShieldCheck className="size-5 text-gold-dark" />
             </div>
             <div>
-              <p className="text-xs font-bold text-white">GST-Inclusive Billing</p>
-              <p className="text-[11px] text-white/60">Transparent pricing on all items</p>
+              <p className="text-xs font-bold text-charcoal">GST-Inclusive Billing</p>
+              <p className="text-[11px] text-muted">Transparent pricing on all items</p>
             </div>
           </div>
         </div>
@@ -182,3 +182,4 @@ export function StorefrontFooter() {
     </footer>
   );
 }
+
