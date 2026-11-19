@@ -126,19 +126,36 @@ export function StorefrontHeader() {
             {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
 
-          <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="GM Garments home">
-            <span className="grid size-9 place-items-center rounded-control border border-gold bg-black text-xs font-black tracking-wider text-white shadow-sm">
-              GM
-            </span>
-            <div className="hidden sm:block">
-              <span className="block text-sm font-extrabold tracking-tight text-white leading-tight">
-                GM Garments
-              </span>
-              <span className="flex items-center gap-1 text-[10px] font-semibold text-gold">
-                <span>Explore</span>
-                <Sparkles className="size-2.5 text-primary" />
-                <span className="text-primary font-bold">Plus</span>
-              </span>
+          <Link href="/" className="flex items-center gap-3 shrink-0" aria-label="GM Garments home">
+            {/* Desktop Brand Full Lockup */}
+            <div className="hidden sm:flex items-center">
+              <Image
+                src="/brand/gm-logo-full.png"
+                alt="GM GARMENTS - One Stop For Surplus Garments - Tirupur"
+                width={200}
+                height={50}
+                priority
+                className="h-9 w-auto object-contain"
+              />
+            </div>
+            {/* Mobile Mark & Initials */}
+            <div className="flex sm:hidden items-center gap-2">
+              <Image
+                src="/brand/gm-symbol.png"
+                alt="GM Garments"
+                width={60}
+                height={30}
+                priority
+                className="h-7 w-auto object-contain"
+              />
+              <div className="flex flex-col">
+                <span className="text-[11px] font-black tracking-wider text-white uppercase leading-none">
+                  GM GARMENTS
+                </span>
+                <span className="text-[8px] font-bold text-primary tracking-tight">
+                  Tirupur Surplus
+                </span>
+              </div>
             </div>
           </Link>
         </div>
@@ -313,18 +330,34 @@ export function StorefrontHeader() {
             onClick={() => setIsMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 flex h-full w-4/5 max-w-xs flex-col bg-surface p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-line pb-4">
-              <span className="text-sm font-bold text-ink">Browse GM Garments</span>
+          <div className="relative z-10 flex h-full w-4/5 max-w-xs flex-col bg-surface shadow-2xl">
+            <div className="flex items-center justify-between bg-ink p-4 text-white">
+              <div className="flex items-center gap-2">
+                <Image
+                  src="/brand/gm-symbol.png"
+                  alt="GM"
+                  width={48}
+                  height={24}
+                  className="h-6 w-auto object-contain"
+                />
+                <div>
+                  <span className="block text-xs font-black uppercase tracking-wider text-white">
+                    GM GARMENTS
+                  </span>
+                  <span className="block text-[8px] font-bold text-primary">
+                    Surplus Garments · Tirupur
+                  </span>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="grid size-8 place-items-center rounded-control hover:bg-page"
+                className="grid size-8 place-items-center rounded-control text-white/80 hover:bg-white/10"
               >
                 <X className="size-5" />
               </button>
             </div>
-            <nav className="mt-4 flex-1 space-y-2 overflow-y-auto">
+            <nav className="mt-2 flex-1 space-y-1.5 overflow-y-auto p-4">
               <Link
                 href="/products?category=men"
                 onClick={() => setIsMobileMenuOpen(false)}

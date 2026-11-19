@@ -6,6 +6,7 @@ import { getCategoryTree, listStorefrontProducts } from "@/lib/catalog/queries";
 import { productListQuerySchema } from "@/lib/validation/catalog";
 import { type ProductCardDto } from "@/lib/catalog/serializers";
 import { StorefrontHeader } from "@/components/layout/storefront-header";
+import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { HeroCarousel } from "@/components/storefront/hero-carousel";
 import { DealsStrip } from "@/components/storefront/deals-strip";
@@ -201,59 +202,7 @@ export default async function HomePage() {
         </ProductRow>
       </main>
 
-      {/* 13. Flipkart Marketplace Footer */}
-      <footer className="border-t border-line bg-ink text-white/70 text-xs">
-        <div className="container-page py-10 grid grid-cols-2 gap-8 md:grid-cols-4">
-          <div>
-            <p className="font-bold uppercase tracking-wider text-white text-xs mb-3">About</p>
-            <ul className="space-y-2">
-              <li><Link href="/about" className="hover:text-white">About GM Garments</Link></li>
-              <li><Link href="/contact" className="hover:text-white">Contact Us</Link></li>
-              <li><Link href="/careers" className="hover:text-white">Careers</Link></li>
-              <li><Link href="/press" className="hover:text-white">Press & Media</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="font-bold uppercase tracking-wider text-white text-xs mb-3">Categories</p>
-            <ul className="space-y-2">
-              <li><Link href="/products?category=men" className="hover:text-white">Men&apos;s Clothing</Link></li>
-              <li><Link href="/products?category=women" className="hover:text-white">Women&apos;s Wear</Link></li>
-              <li><Link href="/products?category=activewear-fitness" className="hover:text-white">Activewear & Yoga</Link></li>
-              <li><Link href="/products?category=footwear" className="hover:text-white">Footwear</Link></li>
-              <li><Link href="/products?category=bags-luggage" className="hover:text-white">Bags & Backpacks</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="font-bold uppercase tracking-wider text-white text-xs mb-3">Customer Care</p>
-            <ul className="space-y-2">
-              <li><Link href="/account" className="hover:text-white">Your Account</Link></li>
-              <li><Link href="/account" className="hover:text-white">Track Orders</Link></li>
-              <li><Link href="/shipping-returns" className="hover:text-white">Shipping & Returns</Link></li>
-              <li><Link href="/faq" className="hover:text-white">Help & FAQs</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="font-bold uppercase tracking-wider text-white text-xs mb-3">Secure Commerce</p>
-            <p className="text-[11px] leading-5 text-white/60 mb-3">
-              100% Online Payments only via Razorpay. Encrypted transactions, GST-compliant invoicing and safe deliveries.
-            </p>
-            <div className="flex items-center gap-2">
-              <span className="rounded-control border border-white/20 bg-white/5 px-2 py-1 text-[10px] font-bold text-white">UPI</span>
-              <span className="rounded-control border border-white/20 bg-white/5 px-2 py-1 text-[10px] font-bold text-white">RuPay</span>
-              <span className="rounded-control border border-white/20 bg-white/5 px-2 py-1 text-[10px] font-bold text-white">VISA</span>
-              <span className="rounded-control border border-white/20 bg-white/5 px-2 py-1 text-[10px] font-bold text-white">Mastercard</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="border-t border-white/10 py-4 container-page flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-[11px] text-white/50">
-          <p>&copy; {new Date().getFullYear()} GM Garments Pvt Ltd. All rights reserved.</p>
-          <p>Built with Next.js & PostgreSQL &bull; Production E-Commerce Engine</p>
-        </div>
-      </footer>
+      <StorefrontFooter />
     </div>
   );
 }

@@ -8,3 +8,4 @@ export default async function CategoryPage({
   const { slug } = await params;
   redirect(`/products?category=${encodeURIComponent(slug)}`);
 }
+

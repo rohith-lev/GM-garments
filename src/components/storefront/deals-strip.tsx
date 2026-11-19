@@ -93,3 +93,4 @@ export function DealsStrip({ products }: { products: ProductCardData[] }) {
     </section>
   );
 }
+

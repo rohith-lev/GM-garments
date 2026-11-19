@@ -6,6 +6,7 @@ import { getCategoryTree, listStorefrontProducts } from "@/lib/catalog/queries";
 import { productListQuerySchema } from "@/lib/validation/catalog";
 import { type ProductCardDto } from "@/lib/catalog/serializers";
 import { StorefrontHeader } from "@/components/layout/storefront-header";
+import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { ProductCard, type ProductCardData } from "@/components/ui/product-card";
 import { CartSheet } from "@/components/cart/cart-sheet";
@@ -454,6 +455,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           </div>
         </div>
       </main>
+
+      <StorefrontFooter />
     </div>
   );
 }

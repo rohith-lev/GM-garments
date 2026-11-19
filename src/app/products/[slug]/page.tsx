@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { getCategoryTree, getStorefrontProduct, getRelatedProducts } from "@/lib/catalog/queries";
 import { type ProductCardDto } from "@/lib/catalog/serializers";
 import { StorefrontHeader } from "@/components/layout/storefront-header";
+import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { ProductDetails } from "@/components/storefront/product-details";
 import { ProductCard, ProductRow, type ProductCardData } from "@/components/ui/product-card";
@@ -93,17 +94,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
         ) : null}
       </main>
 
-      {/* Footer */}
-      <footer className="mt-12 border-t border-line bg-ink text-white/70 text-xs py-8">
-        <div className="container-page flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <p>&copy; {new Date().getFullYear()} GM Garments. Online payments only via Razorpay.</p>
-          <div className="flex gap-4">
-            <Link href="/privacy" className="hover:text-white">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-white">Terms of Sale</Link>
-            <Link href="/shipping-returns" className="hover:text-white">Returns &amp; Refund</Link>
-          </div>
-        </div>
-      </footer>
+      <StorefrontFooter />
     </div>
   );
 }
+

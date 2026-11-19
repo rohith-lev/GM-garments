@@ -9,12 +9,16 @@ import { appUrl } from "@/lib/env";
 export const metadata: Metadata = {
   metadataBase: appUrl,
   title: {
-    default: "GM Garments",
-    template: "%s | GM Garments",
+    default: "GM Garments | One Stop For Surplus Garments - Tirupur",
+    template: "%s | GM Garments - Tirupur",
   },
   description:
-    "Clothing, footwear, bags, accessories and everyday essentials from GM Garments.",
+    "GM Garments - One Stop For Surplus Garments - Tirupur. Authentic export surplus clothing, footwear, activewear, yoga mats, and bags directly from Tirupur textile mills.",
   applicationName: "GM Garments",
+  icons: {
+    icon: "/brand/gm-symbol.png",
+    apple: "/brand/gm-symbol.png",
+  },
   formatDetection: {
     telephone: false,
   },
@@ -23,7 +27,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#111111",
+  themeColor: "#101116",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
