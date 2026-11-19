@@ -46,7 +46,20 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const existing = await prisma.offer.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError("Offer not found.");
 
-    const { categoryIds, brandIds, tagSlugs, productIds, bannerImagePublicId, stackableWithCoupons, ...directFields } = parsed.data;
+    const {
+      categoryIds,
+      brandIds,
+      tagSlugs,
+      productIds,
+      bannerImagePublicId,
+      promoteToBanner,
+      bannerDesktopImage,
+      bannerMobileImage,
+      stackableWithCoupons,
+      ...directFields
+    } = parsed.data;
+
+    let finalBannerImg = bannerDesktopImage || bannerImagePublicId;
 
     const updated = await prisma.$transaction(async (tx) => {
       if (categoryIds) {
@@ -80,11 +93,55 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         where: { id },
         data: {
           ...directFields,
-          ...(bannerImagePublicId !== undefined ? { desktopImagePublicId: bannerImagePublicId } : {}),
+          ...(finalBannerImg !== undefined ? { desktopImagePublicId: finalBannerImg } : {}),
           ...(stackableWithCoupons !== undefined ? { stackable: stackableWithCoupons } : {}),
         },
       });
     });
+
+    // Sync Hero Banner
+    const targetLinkUrl = `/offers/${updated.slug}`;
+    const existingBanner = await prisma.banner.findFirst({
+      where: { linkUrl: targetLinkUrl, placement: "HOME_HERO" },
+    });
+
+    if (promoteToBanner === true) {
+      if (existingBanner) {
+        await prisma.banner.update({
+          where: { id: existingBanner.id },
+          data: {
+            title: updated.title,
+            isActive: updated.isActive,
+            startsAt: updated.startsAt,
+            endsAt: updated.endsAt,
+            ...(finalBannerImg ? { desktopImagePublicId: finalBannerImg } : {}),
+            ...(bannerMobileImage ? { mobileImagePublicId: bannerMobileImage } : {}),
+          },
+        });
+      } else {
+        await prisma.banner.create({
+          data: {
+            title: updated.title,
+            placement: "HOME_HERO",
+            desktopImagePublicId: finalBannerImg || "/brand/gm-official-lockup.png",
+            mobileImagePublicId: bannerMobileImage || finalBannerImg || "/brand/gm-official-lockup.png",
+            altText: `${updated.title} - Promotional Offer`,
+            linkType: "offer",
+            linkUrl: targetLinkUrl,
+            startsAt: updated.startsAt,
+            endsAt: updated.endsAt,
+            isActive: updated.isActive,
+            priority: updated.priority + 10,
+            createdById: actor.id,
+          },
+        });
+      }
+    } else if (promoteToBanner === false && existingBanner) {
+      await prisma.banner.update({
+        where: { id: existingBanner.id },
+        data: { isActive: false },
+      });
+    }
 
     await writeAuditLog({
       actorId: actor.id,

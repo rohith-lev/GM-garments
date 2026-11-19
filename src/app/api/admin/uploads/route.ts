@@ -1,4 +1,6 @@
 import type { NextRequest } from "next/server";
+import { promises as fs } from "fs";
+import path from "path";
 import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { apiSuccess, handleApiError } from "@/lib/utils/api";
@@ -29,14 +31,18 @@ export async function POST(request: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const mimeType = file.type || "image/webp";
-    const format = mimeType.split("/")[1] || "webp";
+    const rawFormat = mimeType.split("/")[1] || "webp";
+    const format = rawFormat === "jpeg" ? "jpg" : rawFormat;
 
-    if (buffer.length > 5 * 1024 * 1024) {
-      throw new AppError(400, "FILE_TOO_LARGE", "Image file exceeds 5MB limit");
+    if (buffer.length > 8 * 1024 * 1024) {
+      throw new AppError(400, "FILE_TOO_LARGE", "Image file exceeds 8MB limit");
     }
 
     // If productId is provided, attach to product directly
     let createdImage;
+    let fileUrl: string | null = null;
+    let fileId: string | null = null;
+
     if (productId) {
       createdImage = await prisma.productImage.create({
         data: {
@@ -57,12 +63,25 @@ export async function POST(request: NextRequest) {
         where: { id: createdImage.id },
         data: { publicId: `/api/images/${createdImage.id}` },
       });
+
+      fileId = createdImage.id;
+      fileUrl = `/api/images/${createdImage.id}`;
+    } else {
+      // General/Banner upload: Save to public/uploads/banners
+      const uploadDir = path.join(process.cwd(), "public/uploads/banners");
+      await fs.mkdir(uploadDir, { recursive: true });
+      const filename = `banner-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${format}`;
+      const filePath = path.join(uploadDir, filename);
+      await fs.writeFile(filePath, buffer);
+
+      fileId = filename;
+      fileUrl = `/uploads/banners/${filename}`;
     }
 
     return apiSuccess(
       {
-        id: createdImage?.id || null,
-        url: createdImage ? `/api/images/${createdImage.id}` : null,
+        id: fileId,
+        url: fileUrl,
         format,
         sizeBytes: buffer.length,
         mimeType,

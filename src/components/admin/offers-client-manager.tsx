@@ -57,6 +57,8 @@ export type OfferItem = {
   categoryIds: string[];
   brandIds: string[];
   productIds: string[];
+  desktopImagePublicId?: string | null;
+  promotedBanner?: { isActive: boolean; imageUrl?: string | null } | null;
 };
 
 export type ComboBundleItem = {
@@ -66,6 +68,7 @@ export type ComboBundleItem = {
   description: string | null;
   comboPricePaise: number | null;
   discountPercent: number | null;
+  imagePublicId?: string | null;
   isActive: boolean;
   priority: number;
   startsAt: string;
@@ -176,6 +179,16 @@ export function OffersClientManager({
   const [couponEndsAt, setCouponEndsAt] = React.useState("");
   const [couponIsActive, setCouponIsActive] = React.useState(true);
 
+  // Banner Promotion State
+  const [offerPromoteToBanner, setOfferPromoteToBanner] = React.useState(true);
+  const [offerBannerImage, setOfferBannerImage] = React.useState("");
+  const [isGeneratingBanner, setIsGeneratingBanner] = React.useState(false);
+  const [isUploadingBanner, setIsUploadingBanner] = React.useState(false);
+
+  const [comboPromoteToBanner, setComboPromoteToBanner] = React.useState(true);
+  const [comboBannerImage, setComboBannerImage] = React.useState("");
+  const [isGeneratingComboBanner, setIsGeneratingComboBanner] = React.useState(false);
+
   // Compute status helpers
   const getStatus = (item: { isActive: boolean; startsAt: string; endsAt: string }): "LIVE" | "SCHEDULED" | "EXPIRED" | "INACTIVE" => {
     if (!item.isActive) return "INACTIVE";
@@ -208,6 +221,8 @@ export function OffersClientManager({
     setOfferValueRupees(200);
     setOfferMaxDiscountRupees(500);
     setOfferMinCartRupees(999);
+    setOfferPromoteToBanner(true);
+    setOfferBannerImage("");
     const dates = getDefaultDates();
     setOfferStartsAt(dates.startsAt);
     setOfferEndsAt(dates.endsAt);
@@ -227,6 +242,8 @@ export function OffersClientManager({
     setOfferValueRupees(o.valuePaise ? Math.round(o.valuePaise / 100) : 200);
     setOfferMaxDiscountRupees(o.maxDiscountPaise ? Math.round(o.maxDiscountPaise / 100) : 500);
     setOfferMinCartRupees(o.minCartPaise ? Math.round(o.minCartPaise / 100) : 0);
+    setOfferPromoteToBanner(Boolean(o.promotedBanner?.isActive || o.desktopImagePublicId));
+    setOfferBannerImage(o.desktopImagePublicId || o.promotedBanner?.imageUrl || "");
     setOfferStartsAt(new Date(o.startsAt).toISOString().slice(0, 16));
     setOfferEndsAt(new Date(o.endsAt).toISOString().slice(0, 16));
     setOfferIsActive(o.isActive);
@@ -243,6 +260,8 @@ export function OffersClientManager({
     setComboDesc("");
     setComboPriceRupees(799);
     setComboDiscountPercent(30);
+    setComboPromoteToBanner(true);
+    setComboBannerImage("");
     const dates = getDefaultDates();
     setComboStartsAt(dates.startsAt);
     setComboEndsAt(dates.endsAt);
@@ -264,6 +283,8 @@ export function OffersClientManager({
     setComboDesc(c.description || "");
     setComboPriceRupees(c.comboPricePaise ? Math.round(c.comboPricePaise / 100) : 799);
     setComboDiscountPercent(c.discountPercent || 25);
+    setComboPromoteToBanner(Boolean(c.imagePublicId));
+    setComboBannerImage(c.imagePublicId || "");
     setComboStartsAt(new Date(c.startsAt).toISOString().slice(0, 16));
     setComboEndsAt(new Date(c.endsAt).toISOString().slice(0, 16));
     setComboIsActive(c.isActive);
@@ -313,6 +334,100 @@ export function OffersClientManager({
     setCouponModalOpen(true);
   };
 
+  // Auto-generate offer banner
+  const handleGenerateOfferBanner = async () => {
+    if (!offerTitle.trim()) {
+      toast({ title: "Please enter an offer title first", variant: "error" });
+      return;
+    }
+    setIsGeneratingBanner(true);
+    try {
+      let discountStr = "SPECIAL OFFER";
+      if (offerType === "PERCENT") discountStr = `FLAT ${offerValuePercent}% OFF`;
+      else if (offerType === "FLAT") discountStr = `FLAT ₹${offerValueRupees} OFF`;
+      else if (offerType === "FREE_SHIPPING") discountStr = "FREE EXPRESS DELIVERY";
+
+      const res = await fetch("/api/admin/banners/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: offerTitle.trim(),
+          discount: discountStr,
+          subtitle: offerDesc.trim() || "Direct Tirupur Surplus Wholesale & Retail Prices",
+          slug: offerSlug.trim() || offerTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error?.message || "Failed to generate banner");
+
+      setOfferBannerImage(data.data.url);
+      setOfferPromoteToBanner(true);
+      toast({ title: "Hero Banner generated successfully with GM brand crest!", variant: "success" });
+    } catch (err: any) {
+      toast({ title: "Failed to generate banner", description: err.message, variant: "error" });
+    } finally {
+      setIsGeneratingBanner(false);
+    }
+  };
+
+  const handleUploadOfferBanner = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingBanner(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("altText", `${offerTitle || "Offer"} Hero Banner`);
+      const res = await fetch("/api/admin/uploads", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error?.message || "Failed to upload image");
+      setOfferBannerImage(data.data.url);
+      setOfferPromoteToBanner(true);
+      toast({ title: "Banner image uploaded successfully", variant: "success" });
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.message, variant: "error" });
+    } finally {
+      setIsUploadingBanner(false);
+    }
+  };
+
+  const handleGenerateComboBanner = async () => {
+    if (!comboTitle.trim()) {
+      toast({ title: "Please enter a combo bundle title first", variant: "error" });
+      return;
+    }
+    setIsGeneratingComboBanner(true);
+    try {
+      const discountStr = comboDiscountPercent
+        ? `BUNDLE SAVINGS: ${comboDiscountPercent}% OFF`
+        : `SPECIAL COMBO ₹${comboPriceRupees}`;
+
+      const res = await fetch("/api/admin/banners/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: comboTitle.trim(),
+          discount: discountStr,
+          subtitle: comboDesc.trim() || "Exclusive Multi-Piece Factory Surplus Bundle",
+          slug: comboSlug.trim() || comboTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error?.message || "Failed to generate banner");
+
+      setComboBannerImage(data.data.url);
+      setComboPromoteToBanner(true);
+      toast({ title: "Combo Hero Banner generated successfully!", variant: "success" });
+    } catch (err: any) {
+      toast({ title: "Failed to generate combo banner", description: err.message, variant: "error" });
+    } finally {
+      setIsGeneratingComboBanner(false);
+    }
+  };
+
   // Save Offer
   const handleSaveOffer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -333,6 +448,8 @@ export function OffersClientManager({
         isActive: offerIsActive,
         categoryIds: offerCategoryIds,
         brandIds: offerBrandIds,
+        promoteToBanner: offerPromoteToBanner,
+        bannerDesktopImage: offerBannerImage || null,
       };
 
       if (editingOffer) {
@@ -384,6 +501,8 @@ export function OffersClientManager({
         startsAt: new Date(comboStartsAt).toISOString(),
         endsAt: new Date(comboEndsAt).toISOString(),
         isActive: comboIsActive,
+        promoteToBanner: comboPromoteToBanner,
+        bannerDesktopImage: comboBannerImage || null,
       };
 
       if (editingCombo) {
@@ -680,18 +799,24 @@ export function OffersClientManager({
                   return (
                     <tr key={o.id} className="hover:bg-page/70 transition-colors">
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <p className="font-bold text-ink">{o.title}</p>
                           <a
-                            href="/offers"
+                            href={`/offers/${o.slug}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold-dark hover:bg-gold hover:text-charcoal transition-colors shrink-0"
-                            title="View on public storefront"
+                            title="View offer landing page"
                           >
-                            <span>Live</span>
+                            <span>Live Page</span>
                             <ExternalLink className="size-2.5" />
                           </a>
+                          {(o.promotedBanner?.isActive || o.desktopImagePublicId) && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[9px] font-bold text-emerald-700 shrink-0">
+                              <Sparkles className="size-2.5 text-emerald-600" />
+                              <span>Hero Banner</span>
+                            </span>
+                          )}
                         </div>
                         <p className="font-mono text-[10px] text-muted">/{o.slug}</p>
                       </td>
@@ -1088,6 +1213,90 @@ export function OffersClientManager({
                 </div>
               </div>
 
+              {/* Hero Banner Carousel Promotion */}
+              <div className="rounded-lg border border-gold/40 bg-[#12141B] p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={offerPromoteToBanner}
+                      onChange={(e) => setOfferPromoteToBanner(e.target.checked)}
+                      className="size-4 rounded border-line text-gold focus:ring-gold"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="size-4 text-gold" />
+                      <span className="text-xs font-bold text-white">Promote as Hero Banner on Homepage Carousel</span>
+                    </div>
+                  </label>
+                  <span className="rounded bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-gold uppercase tracking-wider">
+                    Homepage Hero
+                  </span>
+                </div>
+
+                {offerPromoteToBanner && (
+                  <div className="space-y-3 pt-2.5 border-t border-[#232733]">
+                    <p className="text-[11px] text-[#A6ACB8]">
+                      Feature this promotional offer on the customer storefront hero carousel. Clicking the banner will link directly to this offer page.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleGenerateOfferBanner}
+                        disabled={isGeneratingBanner}
+                        className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-3.5 py-1.5 text-xs font-black text-[#101116] hover:brightness-110 shadow-sm transition-all disabled:opacity-50"
+                      >
+                        <Sparkles className="size-3.5" />
+                        <span>{isGeneratingBanner ? "Generating 1600x520 Banner..." : "✨ Auto-Generate Branded Banner"}</span>
+                      </button>
+
+                      <label className="flex items-center gap-1.5 rounded-full border border-line bg-[#1A1D24] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#242833] cursor-pointer transition-colors">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleUploadOfferBanner}
+                          disabled={isUploadingBanner}
+                          className="hidden"
+                        />
+                        <span>{isUploadingBanner ? "Uploading..." : "Upload Custom Banner"}</span>
+                      </label>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#A6ACB8]">Banner Image Asset URL</label>
+                      <input
+                        type="text"
+                        value={offerBannerImage}
+                        onChange={(e) => setOfferBannerImage(e.target.value)}
+                        placeholder="e.g. /uploads/banners/summer-deal.png or auto-generated above"
+                        className="mt-1 w-full rounded border border-[#2B303D] bg-[#0E1016] px-3 py-1.5 text-xs text-white focus:border-gold focus:outline-none"
+                      />
+                    </div>
+
+                    {/* Live Preview Card */}
+                    {offerBannerImage && (
+                      <div className="mt-2 rounded border border-[#2B303D] bg-[#0A0D14] p-2 overflow-hidden">
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="text-[10px] font-bold text-gold uppercase tracking-wider">
+                            Live Hero Carousel Slide Preview:
+                          </p>
+                          <span className="text-[10px] text-emerald-400 font-bold">1600 x 520 High-Res</span>
+                        </div>
+                        <div className="relative aspect-[16/5.2] w-full rounded overflow-hidden border border-[#232733]">
+                          <Image
+                            src={offerBannerImage}
+                            alt="Banner preview"
+                            fill
+                            className="object-cover"
+                            sizes="500px"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center gap-2 pt-2 border-t border-line">
                 <input
                   type="checkbox"
@@ -1263,6 +1472,78 @@ export function OffersClientManager({
                     className="mt-1 w-full rounded border border-line bg-page px-3 py-1.5 text-xs text-ink focus:border-gold focus:outline-none"
                   />
                 </div>
+              </div>
+
+              {/* Hero Banner Carousel Promotion */}
+              <div className="rounded-lg border border-gold/40 bg-[#12141B] p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={comboPromoteToBanner}
+                      onChange={(e) => setComboPromoteToBanner(e.target.checked)}
+                      className="size-4 rounded border-line text-gold focus:ring-gold"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="size-4 text-gold" />
+                      <span className="text-xs font-bold text-white">Promote as Hero Banner on Homepage Carousel</span>
+                    </div>
+                  </label>
+                  <span className="rounded bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-gold uppercase tracking-wider">
+                    Homepage Hero
+                  </span>
+                </div>
+
+                {comboPromoteToBanner && (
+                  <div className="space-y-3 pt-2.5 border-t border-[#232733]">
+                    <p className="text-[11px] text-[#A6ACB8]">
+                      Feature this combo bundle prominently on the customer storefront hero carousel.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleGenerateComboBanner}
+                        disabled={isGeneratingComboBanner}
+                        className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-3.5 py-1.5 text-xs font-black text-[#101116] hover:brightness-110 shadow-sm transition-all disabled:opacity-50"
+                      >
+                        <Sparkles className="size-3.5" />
+                        <span>{isGeneratingComboBanner ? "Generating 1600x520 Banner..." : "✨ Auto-Generate Combo Banner"}</span>
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#A6ACB8]">Banner Image Asset URL</label>
+                      <input
+                        type="text"
+                        value={comboBannerImage}
+                        onChange={(e) => setComboBannerImage(e.target.value)}
+                        placeholder="e.g. /uploads/banners/combo-deal.png or click Auto-Generate above"
+                        className="mt-1 w-full rounded border border-[#2B303D] bg-[#0E1016] px-3 py-1.5 text-xs text-white focus:border-gold focus:outline-none"
+                      />
+                    </div>
+
+                    {comboBannerImage && (
+                      <div className="mt-2 rounded border border-[#2B303D] bg-[#0A0D14] p-2 overflow-hidden">
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="text-[10px] font-bold text-gold uppercase tracking-wider">
+                            Live Hero Carousel Slide Preview:
+                          </p>
+                          <span className="text-[10px] text-emerald-400 font-bold">1600 x 520 High-Res</span>
+                        </div>
+                        <div className="relative aspect-[16/5.2] w-full rounded overflow-hidden border border-[#232733]">
+                          <Image
+                            src={comboBannerImage}
+                            alt="Combo banner preview"
+                            fill
+                            className="object-cover"
+                            sizes="500px"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2 pt-2 border-t border-line">

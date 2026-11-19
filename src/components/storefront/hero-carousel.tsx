@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 
@@ -68,40 +69,62 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
                   key={banner.id}
                   className="relative min-w-full flex-[0_0_100%] select-none"
                 >
-                  <div
-                    className={cn(
-                      "relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-gradient-to-r p-6 sm:min-h-[280px] md:min-h-[340px] md:p-12",
-                      gradientClass,
-                    )}
-                  >
-                    {/* Background decorative golden curves & rings from mockup */}
-                    <div className="pointer-events-none absolute -right-20 -bottom-20 size-96 rounded-full border-[32px] border-amber-200/40 opacity-70" />
-                    <div className="pointer-events-none absolute right-16 -top-16 size-72 rounded-full border-[20px] border-amber-100/50 opacity-80" />
-                    <div className="pointer-events-none absolute right-1/3 bottom-0 size-64 rounded-full bg-gradient-to-tr from-gold/15 to-transparent blur-2xl" />
-                    <div className="pointer-events-none absolute -left-12 -top-12 size-48 rounded-full bg-gold-soft/20 blur-xl" />
+                  {banner.desktopImagePublicId ? (
+                    <Link
+                      href={banner.linkUrl || "/products"}
+                      className="relative block w-full aspect-[16/7] sm:aspect-[16/6] md:aspect-[16/5.2] min-h-[240px] sm:min-h-[290px] md:min-h-[360px] overflow-hidden group cursor-pointer bg-[#0A0D14]"
+                    >
+                      <Image
+                        src={banner.desktopImagePublicId}
+                        alt={banner.altText || banner.title}
+                        fill
+                        priority={index === 0}
+                        className="object-cover group-hover:scale-[1.015] transition-transform duration-500"
+                        sizes="(max-width: 768px) 100vw, 1280px"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-6">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-black text-[#101116] shadow-md">
+                          <span>Explore Offer &amp; Details</span>
+                          <ArrowRight className="size-3.5" />
+                        </span>
+                      </div>
+                    </Link>
+                  ) : (
+                    <div
+                      className={cn(
+                        "relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-gradient-to-r p-6 sm:min-h-[280px] md:min-h-[340px] md:p-12",
+                        gradientClass,
+                      )}
+                    >
+                      {/* Background decorative golden curves & rings from mockup */}
+                      <div className="pointer-events-none absolute -right-20 -bottom-20 size-96 rounded-full border-[32px] border-amber-200/40 opacity-70" />
+                      <div className="pointer-events-none absolute right-16 -top-16 size-72 rounded-full border-[20px] border-amber-100/50 opacity-80" />
+                      <div className="pointer-events-none absolute right-1/3 bottom-0 size-64 rounded-full bg-gradient-to-tr from-gold/15 to-transparent blur-2xl" />
+                      <div className="pointer-events-none absolute -left-12 -top-12 size-48 rounded-full bg-gold-soft/20 blur-xl" />
 
-                    <div className="relative z-10 max-w-xl">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1 text-[11px] font-bold text-charcoal uppercase tracking-wider shadow-xs">
-                        ★ Special GM Feature
-                      </span>
-                      <h2 className="mt-3 text-2xl font-black tracking-tight text-charcoal sm:text-3xl md:text-4xl md:leading-tight">
-                        {banner.title}
-                      </h2>
-                      <p className="mt-2 text-xs text-muted sm:text-sm max-w-md line-clamp-2">
-                        {banner.altText}
-                      </p>
-                    </div>
+                      <div className="relative z-10 max-w-xl">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1 text-[11px] font-bold text-charcoal uppercase tracking-wider shadow-xs">
+                          ★ Special GM Feature
+                        </span>
+                        <h2 className="mt-3 text-2xl font-black tracking-tight text-charcoal sm:text-3xl md:text-4xl md:leading-tight">
+                          {banner.title}
+                        </h2>
+                        <p className="mt-2 text-xs text-muted sm:text-sm max-w-md line-clamp-2">
+                          {banner.altText}
+                        </p>
+                      </div>
 
-                    <div className="relative z-10 mt-6">
-                      <Link
-                        href={banner.linkUrl || "/products"}
-                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-gold px-6 text-xs font-bold text-charcoal shadow-sm transition-all hover:bg-gold-dark hover:shadow-md sm:min-h-11 sm:text-sm"
-                      >
-                        <span>Explore Collection</span>
-                        <ArrowRight className="size-4" />
-                      </Link>
+                      <div className="relative z-10 mt-6">
+                        <Link
+                          href={banner.linkUrl || "/products"}
+                          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-gold px-6 text-xs font-bold text-charcoal shadow-sm transition-all hover:bg-gold-dark hover:shadow-md sm:min-h-11 sm:text-sm"
+                        >
+                          <span>Explore Collection</span>
+                          <ArrowRight className="size-4" />
+                        </Link>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })}

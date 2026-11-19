@@ -93,16 +93,14 @@ export function CategoryBar({ categories }: { categories: CategoryBarItem[] }) {
           })}
         </div>
 
-        {/* Special Offers & Combo Deals Golden Pill */}
+        {/* Curated Combo Bundles Strip Link */}
         <Link
           href="/offers"
-          className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-black text-[#101116] shadow-xs hover:bg-primary-dark transition-all shrink-0 ml-auto"
+          className="flex items-center gap-1.5 rounded-full bg-[#1A1D24] border border-gold/30 hover:border-gold px-3.5 py-1 text-xs font-bold text-gold hover:text-white transition-all shrink-0 ml-auto"
         >
-          <Flame className="size-3.5 text-[#101116] animate-pulse" />
-          <span>Offers &amp; Combos</span>
-          <span className="rounded bg-black px-1.5 py-0.2 text-[9px] font-black text-white uppercase">
-            HOT
-          </span>
+          <Sparkles className="size-3.5 text-gold" />
+          <span>Curated Combo Bundles</span>
+          <span className="text-[10px] text-gold font-bold">&rarr;</span>
         </Link>
       </div>
     </nav>

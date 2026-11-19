@@ -146,36 +146,29 @@ export function StorefrontHeader() {
               {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
 
-            <Link href="/" className="flex items-center gap-3 shrink-0" aria-label="GM Garments home">
-              {/* Desktop Brand Full Lockup (Dark Theme Match) */}
-              <div className="hidden sm:flex items-center">
+            <Link href="/" className="flex items-center gap-2.5 md:gap-3.5 shrink-0 group" aria-label="GM Garments home">
+              {/* Official Brand Crest with Gold Hanger & Emerald Draped Monogram */}
+              <div className="relative size-10 sm:size-12 md:size-14 shrink-0 transition-transform group-hover:scale-105">
                 <Image
-                  src="/brand/gm-logo-full.png"
-                  alt="GM GARMENTS - Wholesale Textile & Garment Solutions - Tirupur"
-                  width={240}
-                  height={58}
+                  src="/brand/gm-official-badge-cropped.png"
+                  alt="GM Garments Official Crest"
+                  width={64}
+                  height={64}
                   priority
-                  className="h-11 md:h-12 w-auto object-contain"
+                  className="size-full object-contain drop-shadow-[0_2px_12px_rgba(245,158,11,0.4)]"
                 />
               </div>
-              {/* Mobile Mark & Initials */}
-              <div className="flex sm:hidden items-center gap-2">
-                <Image
-                  src="/brand/gm-symbol.png"
-                  alt="GM Garments"
-                  width={60}
-                  height={40}
-                  priority
-                  className="h-8 w-auto object-contain"
-                />
-                <div className="flex flex-col">
-                  <span className="text-[12px] font-black tracking-wider text-white uppercase leading-none font-serif">
-                    GM GARMENTS
-                  </span>
-                  <span className="text-[8px] font-bold text-gold tracking-tight">
-                    Wholesale &amp; Retail • Tirupur
-                  </span>
-                </div>
+
+              {/* Brand Typography (Gold Serif & Emerald Subtitle) */}
+              <div className="flex flex-col justify-center leading-none">
+                <span className="font-serif text-base sm:text-lg md:text-xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-[#FDE68A] via-[#F59E0B] to-[#D97706] uppercase">
+                  GM GARMENTS
+                </span>
+                <span className="mt-1 text-[8px] sm:text-[9px] md:text-[10px] font-bold tracking-widest text-[#10B981] uppercase flex items-center gap-1.5">
+                  <span>Wholesale &amp; Retail</span>
+                  <span className="text-[#A6ACB8]">•</span>
+                  <span className="text-[#F59E0B]">Tirupur</span>
+                </span>
               </div>
             </Link>
           </div>
@@ -254,15 +247,19 @@ export function StorefrontHeader() {
 
         {/* Right: User Account, Cart Trigger & Admin Link */}
         <div className="flex items-center gap-2 md:gap-4 shrink-0">
-          {/* Offers & Deals Link */}
+          {/* Prominent High-Visibility Special Offers CTA */}
           <Link
             href="/offers"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500/15 to-yellow-500/10 border border-gold/40 px-3 py-1.5 text-xs font-bold text-gold hover:bg-gold hover:text-[#101116] transition-all"
+            className="relative hidden sm:inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-4 py-2 text-xs font-black text-[#101116] shadow-[0_0_18px_rgba(245,158,11,0.55)] hover:shadow-[0_0_26px_rgba(245,158,11,0.85)] hover:scale-105 active:scale-95 transition-all shrink-0"
           >
-            <Tag className="size-3.5" />
-            <span>Offers &amp; Combos</span>
-            <span className="rounded bg-gold px-1.5 py-0.5 text-[9px] font-black text-[#101116] uppercase leading-none">
-              DEALS
+            <span className="relative flex size-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-75" />
+              <span className="relative inline-flex rounded-full size-2 bg-red-600" />
+            </span>
+            <Flame className="size-4 fill-[#101116] text-[#101116] shrink-0" />
+            <span className="tracking-wide uppercase font-extrabold text-[12px]">Offers &amp; Combos</span>
+            <span className="rounded bg-[#101116] px-1.5 py-0.5 text-[9px] font-black text-amber-300 uppercase leading-none shadow-xs shrink-0">
+              HOT
             </span>
           </Link>
 

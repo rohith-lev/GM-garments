@@ -5,6 +5,7 @@ import { assertSameOrigin } from "@/lib/security/origin";
 import { offerCreateSchema } from "@/lib/validation/offers";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { generateOfferBanner } from "@/lib/banners/generate-banner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,6 +61,14 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
+    // Check linked hero banners
+    const offerSlugs = offers.map((o) => `/offers/${o.slug}`);
+    const linkedBanners = await prisma.banner.findMany({
+      where: { linkUrl: { in: offerSlugs }, placement: "HOME_HERO" },
+      select: { linkUrl: true, isActive: true, desktopImagePublicId: true },
+    });
+    const bannerMap = new Map(linkedBanners.map((b) => [b.linkUrl, b]));
+
     // Format computed status
     const items = offers.map((offer) => {
       let computedStatus = "INACTIVE";
@@ -69,9 +78,17 @@ export async function GET(request: NextRequest) {
         else computedStatus = "LIVE";
       }
 
+      const linked = bannerMap.get(`/offers/${offer.slug}`);
+
       return {
         ...offer,
         computedStatus,
+        promotedBanner: linked
+          ? {
+              isActive: linked.isActive,
+              imageUrl: linked.desktopImagePublicId,
+            }
+          : null,
       };
     });
 
@@ -105,6 +122,31 @@ export async function POST(request: NextRequest) {
         "-" +
         Date.now().toString(36);
 
+    let bannerImage = parsed.data.bannerDesktopImage || parsed.data.bannerImagePublicId;
+
+    // Auto-generate banner if requested or if promoteToBanner is checked without image
+    if (parsed.data.promoteToBanner && !bannerImage) {
+      let discountStr = "SPECIAL DISCOUNT";
+      if (parsed.data.type === "PERCENT" && parsed.data.valuePercent) {
+        discountStr = `FLAT ${parsed.data.valuePercent}% OFF`;
+      } else if (parsed.data.type === "FLAT" && parsed.data.valuePaise) {
+        discountStr = `FLAT ₹${Math.round(parsed.data.valuePaise / 100)} OFF`;
+      } else if (parsed.data.type === "FREE_SHIPPING") {
+        discountStr = "FREE EXPRESS DELIVERY";
+      }
+
+      try {
+        bannerImage = await generateOfferBanner({
+          title: parsed.data.title,
+          discount: discountStr,
+          subtitle: parsed.data.description || "Direct Tirupur Surplus Wholesale & Retail Prices",
+          slug,
+        });
+      } catch (err) {
+        console.error("Auto-generate banner failed:", err);
+      }
+    }
+
     const offer = await prisma.offer.create({
       data: {
         kind: "AUTOMATIC",
@@ -123,7 +165,8 @@ export async function POST(request: NextRequest) {
         stackable: parsed.data.stackableWithCoupons,
         appliesToAll: parsed.data.appliesToAll,
         showCountdown: parsed.data.showCountdown,
-        desktopImagePublicId: parsed.data.bannerImagePublicId,
+        desktopImagePublicId: bannerImage,
+        linkUrl: `/offers/${slug}`,
         startsAt: parsed.data.startsAt,
         endsAt: parsed.data.endsAt,
         isActive: parsed.data.isActive,
@@ -148,6 +191,26 @@ export async function POST(request: NextRequest) {
         products: true,
       },
     });
+
+    // If promoted to hero banner, create the Banner record
+    if (parsed.data.promoteToBanner && bannerImage) {
+      await prisma.banner.create({
+        data: {
+          title: offer.title,
+          placement: "HOME_HERO",
+          desktopImagePublicId: bannerImage,
+          mobileImagePublicId: parsed.data.bannerMobileImage || bannerImage,
+          altText: `${offer.title} - Exclusive Promotional Offer`,
+          linkType: "offer",
+          linkUrl: `/offers/${offer.slug}`,
+          startsAt: offer.startsAt,
+          endsAt: offer.endsAt,
+          isActive: offer.isActive,
+          priority: offer.priority + 10,
+          createdById: actor.id,
+        },
+      });
+    }
 
     await writeAuditLog({
       actorId: actor.id,

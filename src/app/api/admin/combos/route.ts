@@ -5,6 +5,7 @@ import { assertSameOrigin } from "@/lib/security/origin";
 import { comboCreateSchema } from "@/lib/validation/offers";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { generateOfferBanner } from "@/lib/banners/generate-banner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -132,12 +133,34 @@ export async function POST(request: NextRequest) {
         "-" +
         Date.now().toString(36);
 
+    let bannerImage = parsed.data.bannerDesktopImage || parsed.data.imagePublicId;
+
+    if (parsed.data.promoteToBanner && !bannerImage) {
+      let discountStr = "COMBO BUNDLE DEAL";
+      if (parsed.data.discountPercent) {
+        discountStr = `BUNDLE SAVINGS: ${parsed.data.discountPercent}% OFF`;
+      } else if (parsed.data.comboPricePaise) {
+        discountStr = `SPECIAL COMBO ₹${Math.round(parsed.data.comboPricePaise / 100)}`;
+      }
+
+      try {
+        bannerImage = await generateOfferBanner({
+          title: parsed.data.title,
+          discount: discountStr,
+          subtitle: parsed.data.description || "Direct Tirupur Surplus Wholesale & Retail Prices",
+          slug,
+        });
+      } catch (err) {
+        console.error("Auto-generate combo banner failed:", err);
+      }
+    }
+
     const combo = await prisma.comboOffer.create({
       data: {
         title: parsed.data.title,
         slug,
         description: parsed.data.description,
-        imagePublicId: parsed.data.imagePublicId,
+        imagePublicId: bannerImage || parsed.data.imagePublicId,
         comboPricePaise: parsed.data.comboPricePaise,
         discountPercent: parsed.data.discountPercent,
         startsAt: parsed.data.startsAt,
@@ -157,6 +180,25 @@ export async function POST(request: NextRequest) {
         items: true,
       },
     });
+
+    if (parsed.data.promoteToBanner && bannerImage) {
+      await prisma.banner.create({
+        data: {
+          title: combo.title,
+          placement: "HOME_HERO",
+          desktopImagePublicId: bannerImage,
+          mobileImagePublicId: parsed.data.bannerMobileImage || bannerImage,
+          altText: `${combo.title} - Exclusive Combo Deal`,
+          linkType: "offer",
+          linkUrl: `/offers/${combo.slug}`,
+          startsAt: combo.startsAt,
+          endsAt: combo.endsAt,
+          isActive: combo.isActive,
+          priority: combo.priority + 10,
+          createdById: actor.id,
+        },
+      });
+    }
 
     await writeAuditLog({
       actorId: actor.id,
