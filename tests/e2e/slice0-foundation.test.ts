@@ -1,9 +1,19 @@
-import { describe, it } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { PrismaClient } from "@prisma/client";
 
+const prisma = new PrismaClient();
 const BASE_URL = process.env.TEST_APP_URL || "http://127.0.0.1:3000";
 
 describe("Slice 0: End-to-End Auth, Storefront, and Security API Suite", () => {
+  before(async () => {
+    // Reset rate limits for clean deterministic test runs
+    await prisma.rateLimitBucket.deleteMany();
+  });
+
+  after(async () => {
+    await prisma.$disconnect();
+  });
   it("serves storefront root with 200 OK", async () => {
     const res = await fetch(`${BASE_URL}/`);
     assert.equal(res.status, 200);
