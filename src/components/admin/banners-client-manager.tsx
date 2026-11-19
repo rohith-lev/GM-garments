@@ -297,12 +297,18 @@ export function BannersClientManager({
 
   return (
     <div className="space-y-4 pb-16">
-      {/* Top Header */}
-      <div className="flex flex-col gap-3 rounded border border-line bg-surface p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      {/* Top Header Card */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-line bg-white p-5 shadow-soft">
         <div>
-          <h1 className="text-xl font-bold text-ink">Hero Banners ({banners.length})</h1>
+          <div className="flex items-center gap-2">
+            <span className="rounded bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold-dark uppercase tracking-wider">
+              Storefront Merchandising
+            </span>
+            <span className="text-xs text-muted">• Hero Carousel</span>
+          </div>
+          <h1 className="mt-1 text-2xl font-black text-charcoal">Hero Banners ({banners.length})</h1>
           <p className="text-xs text-muted">
-            Manage carousel slides, 1600x500 desktop &amp; 4:3 mobile assets, schedules, and priority sorting.
+            Manage home carousel slides, 1600x500 desktop &amp; 4:3 mobile banner assets, promotional schedules, and priority sequence.
           </p>
         </div>
 
@@ -310,7 +316,7 @@ export function BannersClientManager({
           <button
             type="button"
             onClick={refreshBanners}
-            className="inline-flex min-h-9 items-center justify-center rounded border border-line bg-surface px-2.5 text-muted hover:text-ink"
+            className="inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-white px-3 text-muted hover:text-ink transition-colors shadow-xs"
             title="Refresh"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -318,27 +324,27 @@ export function BannersClientManager({
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded bg-primary px-3.5 text-xs font-bold text-charcoal hover:bg-primary-dark transition-colors"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-gold px-5 py-2 text-xs font-black uppercase text-charcoal shadow-sm hover:bg-gold-dark transition-transform hover:scale-105 active:scale-95"
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-4" />
             <span>Add Banner</span>
           </button>
         </div>
       </div>
 
       {/* Banners List Table */}
-      <div className="overflow-hidden rounded border border-line bg-surface shadow-xs">
+      <div className="overflow-hidden rounded-xl border border-line bg-white shadow-soft">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-line bg-page text-muted">
+            <thead className="border-b border-white/10 bg-[#101116] text-[10px] font-black uppercase tracking-wider text-white">
               <tr>
-                <th className="py-2.5 px-3 w-12 text-center">Order</th>
-                <th className="py-2.5 px-3">Thumbnail</th>
-                <th className="py-2.5 px-3">Title &amp; Placement</th>
-                <th className="py-2.5 px-3">Link Target</th>
-                <th className="py-2.5 px-3">Schedule</th>
-                <th className="py-2.5 px-3 text-center">Status</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+                <th className="py-3 px-3 w-12 text-center">Order</th>
+                <th className="py-3 px-3">Thumbnail</th>
+                <th className="py-3 px-3">Title &amp; Placement</th>
+                <th className="py-3 px-3">Link Target</th>
+                <th className="py-3 px-3">Schedule</th>
+                <th className="py-3 px-3 text-center">Status</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">

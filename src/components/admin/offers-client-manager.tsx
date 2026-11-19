@@ -20,6 +20,7 @@ import {
   Calendar,
   ShoppingBag,
   Sparkles,
+  ExternalLink,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
@@ -513,12 +514,18 @@ export function OffersClientManager({
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Top Header Card */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-line bg-white p-5 shadow-soft">
         <div>
-          <h1 className="text-xl font-bold text-ink">Offers, Combos & Coupons</h1>
+          <div className="flex items-center gap-2">
+            <span className="rounded bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold-dark uppercase tracking-wider">
+              Marketing &amp; Promotions
+            </span>
+            <span className="text-xs text-muted">• Store Catalog</span>
+          </div>
+          <h1 className="mt-1 text-2xl font-black text-charcoal">Offers, Combos &amp; Coupons</h1>
           <p className="text-xs text-muted">
-            Manage store promotional discounts, bundle combo offers, and customer coupon codes.
+            Configure promotional discount rules, multi-product combo bundles, and customer coupon codes.
           </p>
         </div>
 
@@ -526,7 +533,7 @@ export function OffersClientManager({
           {activeTab === "offers" && (
             <button
               onClick={openCreateOffer}
-              className="inline-flex items-center gap-1.5 rounded bg-gold px-3.5 py-2 text-xs font-bold text-ink shadow-sm hover:bg-gold-light transition-colors"
+              className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-xs font-black uppercase text-charcoal shadow-sm hover:bg-gold-dark transition-transform hover:scale-105 active:scale-95"
             >
               <Plus className="size-4" /> Add Custom Offer
             </button>
@@ -534,7 +541,7 @@ export function OffersClientManager({
           {activeTab === "combos" && (
             <button
               onClick={openCreateCombo}
-              className="inline-flex items-center gap-1.5 rounded bg-gold px-3.5 py-2 text-xs font-bold text-ink shadow-sm hover:bg-gold-light transition-colors"
+              className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-xs font-black uppercase text-charcoal shadow-sm hover:bg-gold-dark transition-transform hover:scale-105 active:scale-95"
             >
               <Plus className="size-4" /> Create Combo Bundle
             </button>
@@ -542,7 +549,7 @@ export function OffersClientManager({
           {activeTab === "coupons" && (
             <button
               onClick={openCreateCoupon}
-              className="inline-flex items-center gap-1.5 rounded bg-gold px-3.5 py-2 text-xs font-bold text-ink shadow-sm hover:bg-gold-light transition-colors"
+              className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-xs font-black uppercase text-charcoal shadow-sm hover:bg-gold-dark transition-transform hover:scale-105 active:scale-95"
             >
               <Plus className="size-4" /> New Coupon Code
             </button>
@@ -552,106 +559,118 @@ export function OffersClientManager({
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border border-line bg-surface p-4">
+        <div className="rounded-xl border border-gold/30 bg-gradient-to-br from-white to-[#FFFDF7] p-5 shadow-soft">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Custom Offers</span>
-            <Tag className="size-4 text-gold" />
+            <span className="text-xs font-bold uppercase tracking-wider text-muted">Custom Offers</span>
+            <div className="grid size-8 place-items-center rounded-full bg-gold/15 text-gold-dark">
+              <Tag className="size-4" />
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-ink">{offers.length}</span>
-            <span className="text-xs text-muted">({offers.filter((o) => getStatus(o) === "LIVE").length} live)</span>
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-3xl font-black text-charcoal">{offers.length}</span>
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
+              {offers.filter((o) => getStatus(o) === "LIVE").length} live
+            </span>
           </div>
         </div>
 
-        <div className="rounded-lg border border-line bg-surface p-4">
+        <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-br from-white to-[#F6FDF9] p-5 shadow-soft">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Combo Bundles</span>
-            <Layers className="size-4 text-emerald-600" />
+            <span className="text-xs font-bold uppercase tracking-wider text-muted">Combo Bundles</span>
+            <div className="grid size-8 place-items-center rounded-full bg-emerald-100 text-emerald-800">
+              <Layers className="size-4" />
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-ink">{combos.length}</span>
-            <span className="text-xs text-muted">({combos.filter((c) => getStatus(c) === "LIVE").length} live)</span>
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-3xl font-black text-charcoal">{combos.length}</span>
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
+              {combos.filter((c) => getStatus(c) === "LIVE").length} active
+            </span>
           </div>
         </div>
 
-        <div className="rounded-lg border border-line bg-surface p-4">
+        <div className="rounded-xl border border-purple-500/30 bg-gradient-to-br from-white to-[#FAF6FF] p-5 shadow-soft">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Active Coupons</span>
-            <Ticket className="size-4 text-purple-600" />
+            <span className="text-xs font-bold uppercase tracking-wider text-muted">Active Coupons</span>
+            <div className="grid size-8 place-items-center rounded-full bg-purple-100 text-purple-800">
+              <Ticket className="size-4" />
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-ink">{coupons.length}</span>
-            <span className="text-xs text-muted">({coupons.filter((c) => c.isActive).length} active)</span>
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-3xl font-black text-charcoal">{coupons.length}</span>
+            <span className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-bold text-purple-700">
+              {coupons.filter((c) => c.isActive).length} active
+            </span>
           </div>
         </div>
       </div>
 
       {/* Tabs and Search Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-3">
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-white p-3 border border-line shadow-soft">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setActiveTab("offers")}
-            className={`inline-flex items-center gap-2 rounded px-3 py-1.5 text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all ${
               activeTab === "offers"
-                ? "bg-ink text-white"
-                : "bg-surface text-muted hover:text-ink border border-line"
+                ? "bg-[#101116] text-gold border border-gold/40 shadow-xs"
+                : "bg-page text-muted hover:text-charcoal hover:bg-white border border-line"
             }`}
           >
             <Tag className="size-3.5" /> Custom Offers ({offers.length})
           </button>
           <button
             onClick={() => setActiveTab("combos")}
-            className={`inline-flex items-center gap-2 rounded px-3 py-1.5 text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all ${
               activeTab === "combos"
-                ? "bg-ink text-white"
-                : "bg-surface text-muted hover:text-ink border border-line"
+                ? "bg-[#101116] text-gold border border-gold/40 shadow-xs"
+                : "bg-page text-muted hover:text-charcoal hover:bg-white border border-line"
             }`}
           >
             <Layers className="size-3.5" /> Combo Bundles ({combos.length})
           </button>
           <button
             onClick={() => setActiveTab("coupons")}
-            className={`inline-flex items-center gap-2 rounded px-3 py-1.5 text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all ${
               activeTab === "coupons"
-                ? "bg-ink text-white"
-                : "bg-surface text-muted hover:text-ink border border-line"
+                ? "bg-[#101116] text-gold border border-gold/40 shadow-xs"
+                : "bg-page text-muted hover:text-charcoal hover:bg-white border border-line"
             }`}
           >
             <Ticket className="size-3.5" /> Coupon Codes ({coupons.length})
           </button>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted" />
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-2.5 size-3.5 text-muted" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search offers & codes..."
-            className="w-full rounded border border-line bg-surface pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-muted focus:border-gold focus:outline-none"
+            placeholder="Search offers, combos &amp; codes..."
+            className="w-full rounded-full border border-line bg-page pl-9 pr-3 py-2 text-xs text-ink placeholder:text-muted focus:border-gold focus:bg-white focus:outline-none transition-colors"
           />
         </div>
       </div>
 
       {/* TAB 1: CUSTOM OFFERS */}
       {activeTab === "offers" && (
-        <div className="overflow-x-auto rounded border border-line bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-soft">
           <table className="w-full text-left text-xs text-ink">
-            <thead className="border-b border-line bg-page text-[11px] font-bold uppercase text-muted">
+            <thead className="border-b border-white/10 bg-[#101116] text-[10px] font-black uppercase tracking-wider text-white">
               <tr>
-                <th className="py-2.5 px-3">Offer Title</th>
-                <th className="py-2.5 px-3">Type / Benefit</th>
-                <th className="py-2.5 px-3">Targeting</th>
-                <th className="py-2.5 px-3">Min Spend</th>
-                <th className="py-2.5 px-3">Schedule</th>
-                <th className="py-2.5 px-3 text-center">Status</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+                <th className="py-3 px-4">Offer Title</th>
+                <th className="py-3 px-4">Type / Benefit</th>
+                <th className="py-3 px-4">Targeting</th>
+                <th className="py-3 px-4">Min Spend</th>
+                <th className="py-3 px-4">Schedule</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line/70">
               {filteredOffers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted">
+                  <td colSpan={7} className="py-12 text-center text-muted">
                     No custom promotional offers found.
                   </td>
                 </tr>
@@ -659,13 +678,25 @@ export function OffersClientManager({
                 filteredOffers.map((o) => {
                   const status = getStatus(o);
                   return (
-                    <tr key={o.id} className="hover:bg-page/50">
-                      <td className="py-3 px-3">
-                        <p className="font-bold text-ink">{o.title}</p>
+                    <tr key={o.id} className="hover:bg-page/70 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2">
+                          <p className="font-bold text-ink">{o.title}</p>
+                          <a
+                            href="/offers"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold-dark hover:bg-gold hover:text-charcoal transition-colors shrink-0"
+                            title="View on public storefront"
+                          >
+                            <span>Live</span>
+                            <ExternalLink className="size-2.5" />
+                          </a>
+                        </div>
                         <p className="font-mono text-[10px] text-muted">/{o.slug}</p>
                       </td>
-                      <td className="py-3 px-3">
-                        <span className="inline-block rounded bg-gold/15 px-1.5 py-0.5 text-[10px] font-bold text-gold-dark">
+                      <td className="py-3.5 px-4">
+                        <span className="inline-block rounded-full bg-gold/15 px-2.5 py-0.5 text-[10px] font-black text-gold-dark">
                           {o.type === "PERCENT" && `${o.valuePercent}% OFF`}
                           {o.type === "FLAT" && `₹${Math.round((o.valuePaise || 0) / 100)} OFF`}
                           {o.type === "BUY_X_GET_Y" && "BUY X GET Y"}
@@ -677,24 +708,24 @@ export function OffersClientManager({
                           </p>
                         )}
                       </td>
-                      <td className="py-3 px-3 text-muted">
+                      <td className="py-3.5 px-4 text-muted">
                         {o.categoryIds.length > 0 && <span>{o.categoryIds.length} Categories</span>}
                         {o.brandIds.length > 0 && <span className="ml-1">| {o.brandIds.length} Brands</span>}
                         {o.categoryIds.length === 0 && o.brandIds.length === 0 && (
                           <span className="text-ink font-semibold">Storewide</span>
                         )}
                       </td>
-                      <td className="py-3 px-3 font-semibold text-ink">
+                      <td className="py-3.5 px-4 font-semibold text-ink">
                         {o.minCartPaise ? `₹${Math.round(o.minCartPaise / 100)}` : "None"}
                       </td>
-                      <td className="py-3 px-3 text-muted text-[11px]">
+                      <td className="py-3.5 px-4 text-muted text-[11px]">
                         <div>{new Date(o.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
                         <div className="text-[10px]">to {new Date(o.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
                       </td>
-                      <td className="py-3 px-3 text-center">
+                      <td className="py-3.5 px-4 text-center">
                         <StatusBadge status={status} />
                       </td>
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => openEditOffer(o)}
@@ -726,23 +757,23 @@ export function OffersClientManager({
 
       {/* TAB 2: COMBO BUNDLES */}
       {activeTab === "combos" && (
-        <div className="overflow-x-auto rounded border border-line bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-soft">
           <table className="w-full text-left text-xs text-ink">
-            <thead className="border-b border-line bg-page text-[11px] font-bold uppercase text-muted">
+            <thead className="border-b border-white/10 bg-[#101116] text-[10px] font-black uppercase tracking-wider text-white">
               <tr>
-                <th className="py-2.5 px-3">Bundle Title</th>
-                <th className="py-2.5 px-3">Items Included</th>
-                <th className="py-2.5 px-3">Combo Price</th>
-                <th className="py-2.5 px-3">Discount</th>
-                <th className="py-2.5 px-3">Schedule</th>
-                <th className="py-2.5 px-3 text-center">Status</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+                <th className="py-3 px-4">Bundle Title</th>
+                <th className="py-3 px-4">Items Included</th>
+                <th className="py-3 px-4">Combo Price</th>
+                <th className="py-3 px-4">Discount</th>
+                <th className="py-3 px-4">Schedule</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line/70">
               {filteredCombos.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted">
+                  <td colSpan={7} className="py-12 text-center text-muted">
                     No combo bundle offers created yet.
                   </td>
                 </tr>
@@ -750,12 +781,24 @@ export function OffersClientManager({
                 filteredCombos.map((c) => {
                   const status = getStatus(c);
                   return (
-                    <tr key={c.id} className="hover:bg-page/50">
-                      <td className="py-3 px-3">
-                        <p className="font-bold text-ink">{c.title}</p>
+                    <tr key={c.id} className="hover:bg-page/70 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2">
+                          <p className="font-bold text-ink">{c.title}</p>
+                          <a
+                            href={`/offers/${c.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold-dark hover:bg-gold hover:text-charcoal transition-colors shrink-0"
+                            title="View this combo on public storefront"
+                          >
+                            <span>Live Page</span>
+                            <ExternalLink className="size-2.5" />
+                          </a>
+                        </div>
                         <p className="font-mono text-[10px] text-muted">/{c.slug}</p>
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-3.5 px-4">
                         <div className="space-y-0.5">
                           {c.items.map((item, idx) => (
                             <div key={idx} className="flex items-center gap-1.5 text-[11px] text-muted">
@@ -765,24 +808,24 @@ export function OffersClientManager({
                           ))}
                         </div>
                       </td>
-                      <td className="py-3 px-3">
-                        <span className="text-sm font-bold text-ink">
+                      <td className="py-3.5 px-4">
+                        <span className="text-sm font-black text-ink">
                           ₹{c.comboPricePaise ? Math.round(c.comboPricePaise / 100) : "Auto"}
                         </span>
                       </td>
-                      <td className="py-3 px-3">
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                      <td className="py-3.5 px-4">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">
                           {c.discountPercent ? `${c.discountPercent}% OFF` : "Bundle Deal"}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-muted text-[11px]">
+                      <td className="py-3.5 px-4 text-muted text-[11px]">
                         <div>{new Date(c.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
                         <div className="text-[10px]">to {new Date(c.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
                       </td>
-                      <td className="py-3 px-3 text-center">
+                      <td className="py-3.5 px-4 text-center">
                         <StatusBadge status={status} />
                       </td>
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => openEditCombo(c)}
@@ -814,23 +857,23 @@ export function OffersClientManager({
 
       {/* TAB 3: COUPON CODES */}
       {activeTab === "coupons" && (
-        <div className="overflow-x-auto rounded border border-line bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-soft">
           <table className="w-full text-left text-xs text-ink">
-            <thead className="border-b border-line bg-page text-[11px] font-bold uppercase text-muted">
+            <thead className="border-b border-white/10 bg-[#101116] text-[10px] font-black uppercase tracking-wider text-white">
               <tr>
-                <th className="py-2.5 px-3">Coupon Code</th>
-                <th className="py-2.5 px-3">Discount</th>
-                <th className="py-2.5 px-3">Min Spend</th>
-                <th className="py-2.5 px-3">Usage</th>
-                <th className="py-2.5 px-3">Validity</th>
-                <th className="py-2.5 px-3 text-center">Status</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+                <th className="py-3 px-4">Coupon Code</th>
+                <th className="py-3 px-4">Discount</th>
+                <th className="py-3 px-4">Min Spend</th>
+                <th className="py-3 px-4">Usage</th>
+                <th className="py-3 px-4">Validity</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line/70">
               {filteredCoupons.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted">
+                  <td colSpan={7} className="py-12 text-center text-muted">
                     No active discount coupon codes.
                   </td>
                 </tr>
@@ -838,17 +881,17 @@ export function OffersClientManager({
                 filteredCoupons.map((c) => {
                   const status = getStatus(c);
                   return (
-                    <tr key={c.id} className="hover:bg-page/50">
-                      <td className="py-3 px-3">
-                        <span className="font-mono text-xs font-bold tracking-wider text-ink bg-page px-2 py-0.5 rounded border border-line">
+                    <tr key={c.id} className="hover:bg-page/70 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <span className="font-mono text-xs font-bold tracking-wider text-purple-950 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
                           {c.code}
                         </span>
                         {c.description && (
                           <p className="mt-1 text-[11px] text-muted line-clamp-1">{c.description}</p>
                         )}
                       </td>
-                      <td className="py-3 px-3">
-                        <span className="inline-block rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                      <td className="py-3.5 px-4">
+                        <span className="inline-block rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-black text-purple-800">
                           {c.discountType === "PERCENT"
                             ? `${c.valuePercent}% OFF`
                             : `₹${Math.round((c.valuePaise || 0) / 100)} FLAT`}
@@ -859,22 +902,22 @@ export function OffersClientManager({
                           </p>
                         )}
                       </td>
-                      <td className="py-3 px-3 font-semibold text-ink">
+                      <td className="py-3.5 px-4 font-semibold text-ink">
                         {c.minCartPaise ? `₹${Math.round(c.minCartPaise / 100)}` : "₹0"}
                       </td>
-                      <td className="py-3 px-3 text-muted">
+                      <td className="py-3.5 px-4 text-muted">
                         <span className="font-bold text-ink">{c.usedCount}</span>
                         {c.maxUses && <span> / {c.maxUses}</span>}
                         <span className="block text-[10px] text-muted">({c.maxUsesPerUser} per user)</span>
                       </td>
-                      <td className="py-3 px-3 text-muted text-[11px]">
+                      <td className="py-3.5 px-4 text-muted text-[11px]">
                         <div>{new Date(c.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
                         <div className="text-[10px]">to {new Date(c.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
                       </td>
-                      <td className="py-3 px-3 text-center">
+                      <td className="py-3.5 px-4 text-center">
                         <StatusBadge status={status} />
                       </td>
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => openEditCoupon(c)}
