@@ -8,10 +8,11 @@ const memoryCache = new Map<string, { buffer: Buffer; mimeType: string }>();
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
+  { params }: { params: Promise<{ id: string | string[] }> },
 ) {
   try {
-    const { id } = await params;
+    const raw = await params;
+    const id = Array.isArray(raw?.id) ? raw.id.join("/") : raw?.id;
     if (!id) {
       return new Response("Missing image id", { status: 400 });
     }
@@ -31,7 +32,12 @@ export async function GET(
     // Look up in PostgreSQL
     const image = await prisma.productImage.findFirst({
       where: {
-        OR: [{ id }, { publicId: id }, { publicId: `/api/images/${id}` }],
+        OR: [
+          { id },
+          { publicId: id },
+          { publicId: `/api/images/${id}` },
+          { publicId: id.replace(/^\/api\/images\//, "") },
+        ],
       },
       select: {
         id: true,

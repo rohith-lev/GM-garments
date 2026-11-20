@@ -53,3 +53,4 @@ export async function generateOfferBanner(options: GenerateBannerOptions): Promi
     });
   });
 }
+
