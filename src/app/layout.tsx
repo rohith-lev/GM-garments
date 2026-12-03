@@ -4,6 +4,8 @@ import "./globals.css";
 
 import { ToastProvider } from "@/components/ui/toast";
 import { CartProvider } from "@/components/cart/cart-context";
+import { CartSheet } from "@/components/cart/cart-sheet";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { appUrl } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -16,8 +18,8 @@ export const metadata: Metadata = {
     "GM Garments - Wholesale Textile & Garment Solutions, Tirupur. Wholesale & Retail export garments, surplus apparel, activewear, and textile solutions directly from Tirupur mills.",
   applicationName: "GM Garments",
   icons: {
-    icon: "/brand/gm-symbol.png",
-    apple: "/brand/gm-symbol.png",
+    icon: "/brand/gm-logo.svg",
+    apple: "/brand/gm-logo.svg",
   },
   formatDetection: {
     telephone: false,
@@ -27,13 +29,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
   themeColor: "#101116",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN">
-      <body>
+    <html lang="en-IN" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <a
           href="#main-content"
           className="sr-only z-[100] rounded-control bg-primary px-4 py-3 text-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
@@ -41,7 +45,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to main content
         </a>
         <CartProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            {children}
+            <CartSheet />
+            <MobileBottomNav />
+          </ToastProvider>
         </CartProvider>
       </body>
     </html>

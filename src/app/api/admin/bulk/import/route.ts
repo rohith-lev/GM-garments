@@ -65,6 +65,16 @@ export async function POST(request: NextRequest) {
     const headers = parseCsvLine(lines[0]!).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
     const rows = lines.slice(1);
 
+    if (rows.length > 500) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: "Maximum 500 products allowed per CSV import batch to ensure server stability.",
+        }),
+        { status: 422 },
+      );
+    }
+
     const nameIdx = headers.findIndex((h) => h.includes("name"));
     const catIdx = headers.findIndex((h) => h.includes("cat"));
     const brandIdx = headers.findIndex((h) => h.includes("brand"));
@@ -142,7 +152,7 @@ export async function POST(request: NextRequest) {
       }
 
       const pricePaise = Math.round(price * 100);
-      const mrpPaise = Math.round((mrp > 0 ? mrp : price) * 100);
+      const mrpPaise = Math.max(pricePaise, Math.round((mrp > 0 ? mrp : price) * 100));
       const stock = Math.max(0, parseInt(stockStr || "0", 10) || 0);
 
       // Resolve category & brand

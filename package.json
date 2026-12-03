@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "db:start": "bash scripts/start-db.sh",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test -C react-server tests/unit/pricing.test.ts tests/unit/permissions.test.ts tests/unit/seed-invariants.test.ts tests/unit/pricing-engine.test.ts tests/unit/part3-4-banners-offers.test.ts tests/unit/banner-offer-sync.test.ts",
+    "test": "tsx --test -C react-server tests/unit/pricing.test.ts tests/unit/permissions.test.ts tests/unit/seed-invariants.test.ts tests/unit/pricing-engine.test.ts tests/unit/part3-4-banners-offers.test.ts tests/unit/banner-offer-sync.test.ts tests/unit/category-circles.test.ts tests/unit/orders-logistics.test.ts",
     "test:e2e": "node tests/e2e/run-e2e.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

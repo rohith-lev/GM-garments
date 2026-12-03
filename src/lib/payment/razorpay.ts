@@ -29,8 +29,12 @@ export async function createRazorpayOrder(
 ): Promise<RazorpayOrderResponse> {
   const currency = input.currency || "INR";
 
-  // Try real Razorpay API if credentials look non-mock
-  if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+  // Try real Razorpay API if credentials look non-mock and Razorpay is not paused
+  if (
+    process.env.PAUSE_RAZORPAY !== "true" &&
+    process.env.RAZORPAY_KEY_ID &&
+    process.env.RAZORPAY_KEY_SECRET
+  ) {
     try {
       const auth = Buffer.from(
         `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`,
@@ -84,8 +88,11 @@ export function verifyRazorpaySignature(params: {
   signature: string;
   secret?: string;
 }): boolean {
-  // If simulation
-  if (params.orderId.startsWith("order_rzp_") && params.signature === "simulated_success_sig") {
+  // Simulation bypass is strictly allowed only when PAUSE_RAZORPAY is explicitly enabled
+  if (
+    process.env.PAUSE_RAZORPAY === "true" &&
+    params.signature === "simulated_success_sig"
+  ) {
     return true;
   }
 

@@ -9,7 +9,6 @@ import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { ProductDetails } from "@/components/storefront/product-details";
 import { ProductCard, ProductRow, type ProductCardData } from "@/components/ui/product-card";
-import { CartSheet } from "@/components/cart/cart-sheet";
 
 export const dynamic = "force-dynamic";
 
@@ -53,22 +52,21 @@ export default async function ProductPage({ params }: ProductPageProps) {
     <div className="min-h-screen bg-page flex flex-col">
       <StorefrontHeader />
       <CategoryBar categories={categoryTree} />
-      <CartSheet />
 
-      <main className="container-page flex-1 py-4 md:py-6">
+      <main className="container-page flex-1 py-3 sm:py-6 pb-28 sm:pb-8">
         {/* Breadcrumb Trail */}
-        <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-muted overflow-x-auto">
-          <Link href="/" className="hover:text-ink">Home</Link>
-          <ChevronRight className="size-3 shrink-0" />
+        <nav aria-label="Breadcrumb" className="mb-3.5 flex items-center gap-1.5 text-xs text-muted overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none]">
+          <Link href="/" className="hover:text-ink shrink-0 font-medium">Home</Link>
+          <ChevronRight className="size-3 shrink-0 text-muted/60" />
           {product.breadcrumbs.map((b) => (
             <span key={b.slug} className="flex items-center gap-1.5 shrink-0">
               <Link href={`/products?category=${b.slug}`} className="hover:text-ink">
                 {b.name}
               </Link>
-              <ChevronRight className="size-3 shrink-0" />
+              <ChevronRight className="size-3 shrink-0 text-muted/60" />
             </span>
           ))}
-          <span className="font-semibold text-ink truncate">{product.name}</span>
+          <span className="font-semibold text-ink truncate max-w-[180px] sm:max-w-none">{product.name}</span>
         </nav>
 
         {/* Product Details Section */}

@@ -133,14 +133,90 @@ function orderForSort(sort: ProductListQuery["sort"]): Prisma.ProductOrderByWith
     case "price-desc":
       return [{ minPricePaise: "desc" }, { createdAt: "desc" }];
     case "newest":
-      return [{ publishedAt: "desc" }, { createdAt: "desc" }];
+      return [{ createdAt: "desc" }, { publishedAt: "desc" }];
     case "rating":
       return [{ ratingAvg: "desc" }, { ratingCount: "desc" }];
     case "popular":
-      return [{ soldCount: "desc" }, { ratingAvg: "desc" }];
+    case "discount":
     default:
-      return [{ isFeatured: "desc" }, { soldCount: "desc" }, { createdAt: "desc" }];
+      return [
+        { isFeatured: "desc" },
+        { isTrending: "desc" },
+        { createdAt: "desc" },
+        { soldCount: "desc" },
+      ];
   }
+}
+
+function calcOfferRatio(minPricePaise: number, maxMrpPaise: number): number {
+  if (maxMrpPaise <= 0 || minPricePaise <= 0 || minPricePaise >= maxMrpPaise) return 0;
+  return Math.round(((maxMrpPaise - minPricePaise) / maxMrpPaise) * 100);
+}
+
+async function listBySmartRanking(
+  where: Prisma.ProductWhereInput,
+  sort: ProductListQuery["sort"],
+  page: number,
+  perPage: number,
+): Promise<StorefrontListing> {
+  const candidates = await prisma.product.findMany({
+    where,
+    select: {
+      id: true,
+      isFeatured: true,
+      isTrending: true,
+      minPricePaise: true,
+      maxMrpPaise: true,
+      soldCount: true,
+      createdAt: true,
+    },
+  });
+
+  candidates.sort((a, b) => {
+    const aOffer = calcOfferRatio(a.minPricePaise, a.maxMrpPaise);
+    const bOffer = calcOfferRatio(b.minPricePaise, b.maxMrpPaise);
+
+    if (sort === "discount") {
+      if (bOffer !== aOffer) return bOffer - aOffer;
+      if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    }
+
+    // "popular" / "relevance": Featured first, then highest offer %, then newest, then trending & soldCount
+    if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+    if (bOffer !== aOffer) return bOffer - aOffer;
+    const timeDiff = b.createdAt.getTime() - a.createdAt.getTime();
+    if (timeDiff !== 0) return timeDiff;
+    if (a.isTrending !== b.isTrending) return a.isTrending ? -1 : 1;
+    return b.soldCount - a.soldCount;
+  });
+
+  const total = candidates.length;
+  const start = (page - 1) * perPage;
+  const pageIds = candidates.slice(start, start + perPage).map((c) => c.id);
+
+  if (pageIds.length === 0) {
+    return { items: [], page, perPage, total, totalPages: Math.ceil(total / perPage) };
+  }
+
+  const products = await prisma.product.findMany({
+    where: { id: { in: pageIds } },
+    select: PRODUCT_CARD_SELECT,
+  });
+
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const items = pageIds
+    .map((id) => byId.get(id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+    .map(toProductCard);
+
+  return {
+    items,
+    page,
+    perPage,
+    total,
+    totalPages: Math.ceil(total / perPage),
+  };
 }
 
 export async function listStorefrontProducts(
@@ -192,6 +268,10 @@ export async function listStorefrontProducts(
       };
     }
 
+    if (query.sort === "popular" || query.sort === "discount") {
+      return listBySmartRanking(scopedWhere, query.sort, query.page, query.perPage);
+    }
+
     const [total, products] = await Promise.all([
       prisma.product.count({ where: scopedWhere }),
       prisma.product.findMany({
@@ -210,6 +290,10 @@ export async function listStorefrontProducts(
       total,
       totalPages: Math.ceil(total / query.perPage),
     };
+  }
+
+  if (query.sort === "relevance" || query.sort === "popular" || query.sort === "discount") {
+    return listBySmartRanking(where, query.sort, query.page, query.perPage);
   }
 
   const [total, products] = await Promise.all([
@@ -278,6 +362,8 @@ export type StorefrontProduct = {
     blurDataUrl: string | null;
     width: number;
     height: number;
+    variantId: string | null;
+    colorName: string | null;
   }[];
   variants: StorefrontVariant[];
 };
@@ -289,7 +375,10 @@ export async function getStorefrontProduct(slug: string): Promise<StorefrontProd
       brand: true,
       category: true,
       tags: { include: { tag: true } },
-      images: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+      images: {
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        include: { variant: { select: { id: true, colorName: true } } },
+      },
       variants: {
         where: { isActive: true },
         orderBy: [{ sizeOrder: "asc" }, { position: "asc" }],
@@ -359,6 +448,8 @@ export async function getStorefrontProduct(slug: string): Promise<StorefrontProd
       blurDataUrl: image.blurDataUrl,
       width: image.width,
       height: image.height,
+      variantId: image.variantId ?? null,
+      colorName: image.variant?.colorName ?? null,
     })),
     variants: product.variants.map((variant) => {
       const available = variant.inventory

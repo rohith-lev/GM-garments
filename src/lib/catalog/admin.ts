@@ -719,6 +719,22 @@ export async function updateVariant(id: string, input: VariantPatch, actor: Acto
       },
     });
 
+    if (input.onHand !== undefined || input.lowStockThreshold !== undefined) {
+      await tx.inventory.upsert({
+        where: { variantId: id },
+        create: {
+          variantId: id,
+          onHand: input.onHand ?? 0,
+          reserved: 0,
+          lowStockThreshold: input.lowStockThreshold ?? 5,
+        },
+        update: {
+          ...(input.onHand !== undefined ? { onHand: input.onHand } : {}),
+          ...(input.lowStockThreshold !== undefined ? { lowStockThreshold: input.lowStockThreshold } : {}),
+        },
+      });
+    }
+
     await recalculateProductMetrics(existing.productId, tx);
     return updated;
   });

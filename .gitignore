@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local postgres
+/.gm-pg/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

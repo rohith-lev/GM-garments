@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck, Truck, RotateCcw, Receipt, Sparkles, ArrowRight } from "lucide-react";
+import { ShieldCheck, Receipt, Sparkles, ArrowRight } from "lucide-react";
 
 import { prisma } from "@/lib/db";
 import { getCategoryTree, listStorefrontProducts } from "@/lib/catalog/queries";
@@ -8,11 +8,13 @@ import { type ProductCardDto } from "@/lib/catalog/serializers";
 import { StorefrontHeader } from "@/components/layout/storefront-header";
 import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
+import { CategoryCircles } from "@/components/storefront/category-circles";
 import { HeroCarousel } from "@/components/storefront/hero-carousel";
 import { DealsStrip } from "@/components/storefront/deals-strip";
+import { categoryCirclesService } from "@/lib/catalog/category-circles-service";
 import { ProductCard, ProductRow, type ProductCardData } from "@/components/ui/product-card";
-import { CartSheet } from "@/components/cart/cart-sheet";
 import { HomeCombosStrip } from "@/components/storefront/home-combos-strip";
+import { imageUrl } from "@/lib/catalog/media";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,9 @@ export default async function HomePage() {
     where: { isActive: true },
     orderBy: { position: "asc" },
   });
+
+  // 1b. Fetch live category circles from DB (with fallback to default Flipkart-style list)
+  const categoryCircles = await categoryCirclesService.findMany({ isActive: true });
 
   // 2. Fetch category tree from real DB
   const categoryTree = await getCategoryTree();
@@ -108,29 +113,31 @@ export default async function HomePage() {
       variantLabel: it.variant ? `${it.variant.size || "M"} • ${it.variant.colorName || "Pure"}` : "Standard",
       pricePaise: it.variant ? it.variant.pricePaise : it.product.minPricePaise,
       mrpPaise: it.product.maxMrpPaise,
-      imageUrl: it.product.images[0]?.publicId || "/placeholder.svg",
+      imageUrl: imageUrl(it.product.images[0]?.publicId, 240),
       sku: it.variant?.sku || `SKU-${it.productId.slice(0, 8)}`,
     })),
   }));
 
   return (
-    <div className="min-h-screen bg-page flex flex-col">
+    <div className="min-h-screen bg-page flex flex-col w-full max-w-full overflow-x-hidden">
       {/* 1. Flipkart Solid Black Header */}
       <StorefrontHeader />
 
       {/* 2. Horizontal Category Mega-Menu Strip */}
       <CategoryBar categories={categoryTree} />
 
-      {/* 3. Slide-over Cart Drawer */}
-      <CartSheet />
+      <main id="main-content" className="flex-1 pb-24 md:pb-16 w-full max-w-full overflow-x-hidden">
+        {/* Flipkart-Style Category Circles Strip in Hero Section */}
+        <section className="container-page pt-3 md:pt-4">
+          <CategoryCircles items={categoryCircles.length > 0 ? (categoryCircles as any) : undefined} />
+        </section>
 
-      <main id="main-content" className="flex-1 pb-16">
         {/* 4. Hero Banner Carousel with 6 live DB banners */}
         <HeroCarousel banners={banners} />
 
         {/* 5. Trust / Benefit Bar (Floating Pill Card) */}
         <section className="container-page py-4">
-          <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-soft backdrop-blur-sm grid grid-cols-2 gap-4 sm:grid-cols-4 md:gap-6 text-xs text-muted">
+          <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-soft backdrop-blur-sm grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6 text-xs text-muted">
             <div className="flex items-center gap-3">
               <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
                 <ShieldCheck className="size-4.5 text-gold-dark" />
@@ -138,24 +145,6 @@ export default async function HomePage() {
               <div>
                 <p className="font-bold text-charcoal">100% Genuine</p>
                 <p className="text-[11px] text-muted">Direct certified inventory</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
-                <Truck className="size-4.5 text-gold-dark" />
-              </div>
-              <div>
-                <p className="font-bold text-charcoal">Free Express Delivery</p>
-                <p className="text-[11px] text-muted">On orders above ₹999</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
-                <RotateCcw className="size-4.5 text-gold-dark" />
-              </div>
-              <div>
-                <p className="font-bold text-charcoal">7-Day Easy Returns</p>
-                <p className="text-[11px] text-muted">Hassle-free online pickup</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -191,7 +180,7 @@ export default async function HomePage() {
 
         {/* 8. Promotional Offer Callout Card (Premium Cream & Gold) */}
         <section className="container-page py-6">
-          <div className="flex flex-col md:flex-row items-center justify-between rounded-2xl border border-gold-soft bg-gradient-to-r from-[#FFF9EC] via-[#FFFDF7] to-[#FFF5DC] p-6 md:p-8 text-charcoal shadow-soft gap-4">
+          <div className="flex flex-col md:flex-row items-center justify-between rounded-2xl border border-lime-soft bg-gradient-to-r from-lime-light via-white to-lime-soft/40 p-6 md:p-8 text-charcoal shadow-soft gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-charcoal uppercase tracking-wider">
                 <Sparkles className="size-3 text-gold-dark" />

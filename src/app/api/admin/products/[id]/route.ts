@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 
 import { requireAdminActor } from "@/lib/admin/actor";
 import { deleteProduct, getAdminProduct, updateProduct } from "@/lib/catalog/admin";
@@ -34,6 +35,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (!parsed.success) return handleApiError(parsed.error);
 
     const product = await updateProduct(id, parsed.data, actor);
+    revalidatePath("/admin/products");
+    revalidatePath(`/admin/products/${id}`);
+    revalidatePath(`/products/${product.slug}`);
+    revalidatePath("/products");
+    revalidatePath("/");
     return apiSuccess({ id: product.id, slug: product.slug });
   } catch (error) {
     return handleApiError(error);
@@ -46,6 +52,9 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     const actor = await requireAdminActor(request, "catalog.manage");
     const { id } = await params;
     await deleteProduct(id, actor);
+    revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
     return apiSuccess({ deleted: true });
   } catch (error) {
     return handleApiError(error);

@@ -734,6 +734,24 @@ model Banner {
   @@index([startsAt, endsAt])
 }
 
+model CategoryCircle {
+  id          String   @id @default(cuid())
+  name        String
+  href        String
+  imageUrl    String
+  subtitle    String?
+  badge       String?
+  isOffer     Boolean  @default(false)
+  position    Int      @default(0)
+  priority    Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, position])
+  @@index([priority, position])
+}
+
 model Offer {
   id                     String       @id @default(cuid())
   kind                   OfferKind

@@ -183,7 +183,9 @@ export const productListQuerySchema = z.object({
     .enum(["true", "false"])
     .optional()
     .transform((value) => value === "true"),
-  sort: z.enum(["relevance", "price-asc", "price-desc", "newest", "rating", "popular"]).default("relevance"),
+  sort: z
+    .enum(["relevance", "price-asc", "price-desc", "newest", "rating", "popular", "discount"])
+    .default("relevance"),
   page: z.coerce.number().int().min(1).max(500).default(1),
   perPage: z.coerce.number().int().min(1).max(48).default(24),
 });

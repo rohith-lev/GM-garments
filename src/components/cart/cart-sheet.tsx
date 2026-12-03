@@ -10,7 +10,7 @@ import { formatPaise } from "@/lib/pricing/money";
 import { cn } from "@/lib/utils/cn";
 
 export function CartSheet() {
-  const { items, totalQuantity, subtotalPaise, savingsPaise, updateQuantity, removeItem, isCartOpen, setIsCartOpen } = useCart();
+  const { items, totalQuantity, subtotalPaise, gstPaise, savingsPaise, updateQuantity, removeItem, isCartOpen, setIsCartOpen } = useCart();
 
   // Close on Escape key
   React.useEffect(() => {
@@ -165,7 +165,14 @@ export function CartSheet() {
 
         {/* Footer */}
         {items.length > 0 ? (
-          <div className="border-t border-line bg-surface p-5">
+          <div className="border-t border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            {savingsPaise > 0 ? (
+              <div className="mb-3.5 flex items-center justify-center gap-1.5 rounded-lg bg-[#E8F8EE] border border-[#BBF7D0] px-3.5 py-2 text-center text-xs font-bold text-[#0A8738] shadow-xs">
+                <span>🎉</span>
+                <span>You&apos;ll save {formatPaise(savingsPaise)} on this order</span>
+              </div>
+            ) : null}
+
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between text-muted">
                 <span>Total Items</span>
@@ -183,16 +190,24 @@ export function CartSheet() {
                   {isFreeShipping ? "FREE" : "₹49"}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-line pt-2 text-sm font-bold text-ink">
-                <span>Subtotal (GST Included)</span>
+              <div className="flex justify-between text-muted">
+                <span>Subtotal (Excl. GST)</span>
                 <span>{formatPaise(subtotalPaise)}</span>
+              </div>
+              <div className="flex justify-between text-muted">
+                <span>GST (Tax)</span>
+                <span>+ {formatPaise(gstPaise)}</span>
+              </div>
+              <div className="flex justify-between border-t border-line pt-2 text-sm font-bold text-ink">
+                <span>Estimated Total (Incl. GST)</span>
+                <span>{formatPaise(subtotalPaise + gstPaise)}</span>
               </div>
             </div>
 
             <Link
               href="/checkout"
               onClick={() => setIsCartOpen(false)}
-              className="mt-4 flex w-full min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-charcoal shadow-sm transition-all hover:bg-primary-dark"
+              className="mt-4 flex w-full min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-charcoal shadow-sm transition-all hover:bg-primary-dark active:scale-[0.99]"
             >
               PROCEED TO BUY ({totalQuantity} ITEMS)
               <ArrowRight className="size-4" />

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
 
 import { AdminLoginForm } from "@/components/auth/admin-login-form";
+import { ClientRedirect } from "@/components/auth/client-redirect";
 import { Wordmark } from "@/components/layout/wordmark";
 import { getAdminSession } from "@/lib/auth/session";
 
@@ -14,7 +14,9 @@ export const metadata: Metadata = {
 
 export default async function AdminLoginPage() {
   const session = await getAdminSession();
-  if (session && session.user.role !== "CUSTOMER") redirect("/admin");
+  if (session && session.user.role !== "CUSTOMER") {
+    return <ClientRedirect to="/admin" />;
+  }
 
   return (
     <main id="main-content" className="on-dark flex min-h-screen flex-col bg-ink">

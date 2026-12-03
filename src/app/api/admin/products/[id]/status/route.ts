@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 
 import { requireAdminActor } from "@/lib/admin/actor";
 import { setProductStatus } from "@/lib/catalog/admin";
@@ -22,6 +23,10 @@ export async function POST(
     if (!parsed.success) return handleApiError(parsed.error);
 
     const product = await setProductStatus(id, parsed.data.status, actor);
+    revalidatePath("/admin/products");
+    revalidatePath(`/admin/products/${id}`);
+    revalidatePath("/products");
+    revalidatePath("/");
     return apiSuccess({ id: product.id, status: product.status });
   } catch (error) {
     return handleApiError(error);

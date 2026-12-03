@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { normalizeIdentifier } from "@/lib/auth/identifier";
+import { normalizeIndianPhone } from "@/lib/auth/identifier";
 import { verifyOtp } from "@/lib/auth/otp";
 import { toPublicUser } from "@/lib/auth/serializers";
 import { createSession } from "@/lib/auth/session";
@@ -22,8 +22,16 @@ export async function POST(request: NextRequest) {
       return handleApiError(parsed.error);
     }
 
-    const recipient = normalizeIdentifier(parsed.data.identifier);
-    const result = await verifyOtp(recipient, parsed.data.code, meta);
+    const recipient = normalizeIndianPhone(parsed.data.identifier);
+
+    const secondaryEmail = parsed.data.email
+      ? parsed.data.email.trim().toLowerCase()
+      : null;
+
+    const result = await verifyOtp(recipient, parsed.data.code, meta, {
+      email: secondaryEmail,
+      phone: null,
+    });
 
     await createSession(result.user.id, "CUSTOMER", {
       ipHash: meta.ipHash,

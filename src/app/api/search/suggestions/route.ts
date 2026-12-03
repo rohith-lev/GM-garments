@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       term,
       products: result.products.map((product) => ({
         ...product,
-        imageUrl: product.imageUrl ? imageUrl(product.imageUrl, 120) : null,
+        imageUrl: imageUrl(product.imageUrl, 120),
       })),
       categories: result.categories,
       brands: result.brands,

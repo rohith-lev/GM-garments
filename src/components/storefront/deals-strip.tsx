@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Timer, ArrowRight } from "lucide-react";
 
 import { ProductCard, type ProductCardData } from "@/components/ui/product-card";
-import { useCart } from "@/components/cart/cart-context";
 
 export function DealsStrip({ products }: { products: ProductCardData[] }) {
-  const { addItem } = useCart();
+  const router = useRouter();
   const [timeLeft, setTimeLeft] = React.useState({ hours: 7, minutes: 42, seconds: 18 });
 
   // Countdown timer effect
@@ -29,10 +29,10 @@ export function DealsStrip({ products }: { products: ProductCardData[] }) {
   if (!products || products.length === 0) return null;
 
   return (
-    <section className="relative overflow-hidden py-8 border-b border-line bg-gradient-to-b from-[#FFFDF7] via-white to-[#FAF9F5]">
-      {/* Decorative ambient background golden arcs matching mockup */}
-      <div className="pointer-events-none absolute -left-16 -bottom-16 size-80 rounded-full border-[28px] border-amber-300/30 opacity-70" />
-      <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full border-[36px] border-amber-200/30 opacity-60" />
+    <section className="relative overflow-hidden py-8 border-b border-line bg-gradient-to-b from-lime-light via-white to-page">
+      {/* Decorative ambient background lime arcs */}
+      <div className="pointer-events-none absolute -left-16 -bottom-16 size-80 rounded-full border-[28px] border-lime-soft/60 opacity-70" />
+      <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full border-[36px] border-lime-soft/50 opacity-60" />
       <div className="pointer-events-none absolute left-1/2 top-10 size-72 -translate-x-1/2 rounded-full bg-gold-soft/15 blur-3xl" />
 
       <div className="container-page relative z-10">
@@ -60,32 +60,22 @@ export function DealsStrip({ products }: { products: ProductCardData[] }) {
         </div>
 
         {/* Product Carousel Grid */}
-        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-4 lg:grid-cols-5 md:overflow-visible md:px-0">
+        <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-4 lg:grid-cols-5 md:overflow-visible md:px-0">
           {products.slice(0, 5).map((prod) => (
-            <div key={prod.id} className="min-w-[200px] flex-[0_0_200px] sm:min-w-[220px] md:min-w-0 md:flex-auto">
+            <div key={prod.id} className="min-w-[200px] flex-[0_0_200px] sm:min-w-[220px] md:min-w-0 md:flex-auto flex">
               <ProductCard
                 product={prod}
+                className="w-full"
                 wishlistAction={
                   <button
                     type="button"
                     onClick={(e) => {
                       e.preventDefault();
-                      addItem({
-                        id: prod.id,
-                        productId: prod.id,
-                        name: prod.name,
-                        brandName: prod.brandName ?? null,
-                        sku: `GM-PROD-${prod.id.slice(-4)}`,
-                        size: "Standard",
-                        colorName: "Featured",
-                        pricePaise: prod.sellingPaise,
-                        mrpPaise: prod.mrpPaise,
-                        imageUrl: prod.imageUrl,
-                        maxStock: 50,
-                      });
+                      router.push(prod.href);
                     }}
                     className="grid size-8 place-items-center rounded-full bg-surface text-ink shadow-sm hover:bg-primary transition-colors text-xs font-bold"
-                    title="Quick Add to Bag"
+                    title="Select Size & Add to Bag"
+                    aria-label={`Select size for ${prod.name}`}
                   >
                     +
                   </button>

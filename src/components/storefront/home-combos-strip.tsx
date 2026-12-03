@@ -29,7 +29,7 @@ export type HomeComboData = {
 };
 
 export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
-  const { addItem, setIsCartOpen } = useCart();
+  const { addItem } = useCart();
   const { toast } = useToast();
   const [addedComboId, setAddedComboId] = React.useState<string | null>(null);
 
@@ -60,7 +60,6 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
     });
 
     setAddedComboId(combo.id);
-    setIsCartOpen(true);
     toast({
       title: "Combo Added to Cart!",
       description: `${combo.title} (${combo.items.length} items) added at bundle savings.`,
@@ -71,7 +70,7 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
 
   return (
     <section className="container-page py-6">
-      <div className="rounded-2xl border border-gold-soft/80 bg-gradient-to-b from-[#FFFDF7] to-[#FFF9ED] p-5 md:p-8 shadow-soft space-y-6">
+      <div className="rounded-2xl border border-lime-soft bg-gradient-to-b from-white to-lime-light p-5 md:p-8 shadow-soft space-y-6">
         {/* Strip Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-gold-soft pb-4">
           <div className="flex items-center gap-3">
@@ -105,15 +104,16 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
         {/* Combo Cards Grid */}
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {combos.map((combo) => {
-            const totalMrpPaise = combo.items.reduce(
-              (acc, it) => acc + it.mrpPaise * it.quantity,
+            const rawMrpPaise = combo.items.reduce(
+              (acc, it) => acc + (it.mrpPaise > 0 ? it.mrpPaise : Math.round(it.pricePaise * 1.6)) * it.quantity,
               0,
             );
             const bundlePricePaise =
               combo.comboPricePaise ||
-              Math.round(totalMrpPaise * (1 - (combo.discountPercent || 25) / 100));
+              Math.round(rawMrpPaise * (1 - (combo.discountPercent || 35) / 100));
+            const totalMrpPaise = Math.max(rawMrpPaise, Math.round(bundlePricePaise * 1.6));
             const savingsPaise = Math.max(0, totalMrpPaise - bundlePricePaise);
-            const savingsPercent = Math.round((savingsPaise / totalMrpPaise) * 100);
+            const savingsPercent = Math.max(20, Math.round((savingsPaise / totalMrpPaise) * 100));
 
             return (
               <div
@@ -123,7 +123,7 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-block rounded bg-gold px-2 py-0.5 text-[10px] font-black uppercase text-charcoal">
+                      <span className="inline-block rounded bg-gold px-2.5 py-0.5 text-[10px] font-black uppercase text-charcoal tracking-wide">
                         SAVE {savingsPercent}%
                       </span>
                       <h3 className="mt-2 text-base font-bold text-charcoal line-clamp-1">
@@ -170,29 +170,29 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
                 </div>
 
                 {/* Price and CTA */}
-                <div className="mt-4 flex items-center justify-between border-t border-line/60 pt-3">
+                <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-line/60 pt-3">
                   <div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-lg font-black text-charcoal">
-                        ₹{Math.round(bundlePricePaise / 100)}
+                      <span className="text-xl font-black text-charcoal">
+                        ₹{Math.round(bundlePricePaise / 100).toLocaleString("en-IN")}
                       </span>
                       <span className="text-xs text-muted line-through">
-                        ₹{Math.round(totalMrpPaise / 100)}
+                        ₹{Math.round(totalMrpPaise / 100).toLocaleString("en-IN")}
                       </span>
                     </div>
-                    <span className="text-[11px] font-bold text-emerald-700">
-                      You save ₹{Math.round(savingsPaise / 100)}
+                    <span className="text-xs font-bold text-emerald-700">
+                      You save ₹{Math.round(savingsPaise / 100).toLocaleString("en-IN")} ({savingsPercent}% OFF)
                     </span>
                   </div>
 
                   <button
                     onClick={() => handleAddCombo(combo)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-bold text-charcoal shadow-xs hover:bg-gold-dark transition-transform active:scale-95"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-gold px-5 py-2.5 text-xs font-black text-charcoal shadow-xs hover:bg-gold-dark transition-transform active:scale-95 cursor-pointer"
                   >
                     {addedComboId === combo.id ? (
                       <>
                         <Check className="size-3.5" />
-                        <span>ADDED!</span>
+                        <span>ADDED TO CART!</span>
                       </>
                     ) : (
                       <>

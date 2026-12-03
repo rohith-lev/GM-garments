@@ -1,0 +1,16 @@
+.git
+.github
+.next
+.gm-pg
+node_modules
+npm-debug.log*
+pnpm-debug.log*
+.env
+.env.*
+!.env.example
+!.env.production.example
+playwright-report
+test-results
+tests
+*.log
+

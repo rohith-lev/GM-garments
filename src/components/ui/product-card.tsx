@@ -37,12 +37,12 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-line bg-white shadow-soft transition-all duration-200 hover:border-gold hover:shadow-card",
+        "group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-soft transition-all duration-200 hover:border-lime hover:shadow-card",
         className,
       )}
     >
-      <Link href={product.href} className="block focus-visible:outline-offset-[-2px]">
-        <div className="relative aspect-square overflow-hidden bg-surface">
+      <Link href={product.href} className="flex h-full flex-col focus-visible:outline-offset-[-2px]">
+        <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-surface">
           <Image
             src={product.imageUrl}
             alt={product.name}
@@ -76,27 +76,25 @@ export function ProductCard({
           </div>
         </div>
 
-        <div className="p-3">
-          {product.brandName ? (
-            <p className="truncate text-xs font-bold uppercase tracking-wide text-muted">
-              {product.brandName}
-            </p>
-          ) : null}
+        <div className="flex flex-1 flex-col p-3">
+          <p className="min-h-4 truncate text-xs font-bold uppercase tracking-wide text-muted">
+            {product.brandName || "\u00A0"}
+          </p>
           <h3 className="mt-0.5 line-clamp-2 min-h-10 text-sm leading-5 text-ink">
             {product.name}
           </h3>
 
-          {product.ratingAvg && product.ratingAvg > 0 ? (
-            <div className="mt-1.5">
+          <div className="mt-1.5 min-h-6">
+            {product.ratingAvg && product.ratingAvg > 0 ? (
               <RatingPill rating={product.ratingAvg} count={product.ratingCount} />
-            </div>
-          ) : null}
+            ) : null}
+          </div>
 
           <Price
             sellingPaise={product.sellingPaise}
             mrpPaise={product.mrpPaise}
             size="md"
-            className="mt-1.5"
+            className="mt-auto pt-1.5"
           />
         </div>
       </Link>
@@ -130,7 +128,7 @@ export function ProductRow({
   className?: string;
 }) {
   return (
-    <section className={cn("py-6", className)}>
+    <section className={cn("py-6 w-full max-w-full overflow-hidden", className)}>
       <div className="container-page">
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2 className="text-xl font-black text-charcoal md:text-2xl tracking-tight">{title}</h2>

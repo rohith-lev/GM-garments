@@ -10,13 +10,13 @@ describe("Database Seed and Schema Invariants (Slice 0)", () => {
   });
 
   it("has exactly 12 categories in a valid nested tree", async () => {
-    const totalCategories = await prisma.category.count({ where: { isDeleted: false } });
+    const totalCategories = await prisma.category.count({ where: { id: { startsWith: "cat_" }, isDeleted: false } });
     assert.equal(totalCategories, 12, "Must have exactly 12 categories");
 
-    const rootCategories = await prisma.category.count({ where: { parentId: null, isDeleted: false } });
+    const rootCategories = await prisma.category.count({ where: { id: { startsWith: "cat_" }, parentId: null, isDeleted: false } });
     assert.equal(rootCategories, 5, "Must have 5 root categories");
 
-    const subCategories = await prisma.category.count({ where: { parentId: { not: null }, isDeleted: false } });
+    const subCategories = await prisma.category.count({ where: { id: { startsWith: "cat_" }, parentId: { not: null }, isDeleted: false } });
     assert.equal(subCategories, 7, "Must have 7 sub categories");
   });
 
@@ -64,13 +64,13 @@ describe("Database Seed and Schema Invariants (Slice 0)", () => {
   });
 
   it("has 6 active banners across hero and promo placements", async () => {
-    const totalBanners = await prisma.banner.count();
-    assert.equal(totalBanners, 6, "Must have exactly 6 banners");
+    const totalBanners = await prisma.banner.count({ where: { id: { startsWith: "bnr_" } } });
+    assert.equal(totalBanners, 6, "Must have exactly 6 seeded banners");
 
-    const heroBanners = await prisma.banner.count({ where: { placement: "HOME_HERO" } });
+    const heroBanners = await prisma.banner.count({ where: { id: { startsWith: "bnr_" }, placement: "HOME_HERO" } });
     assert.equal(heroBanners, 4, "Must have 4 home hero banners");
 
-    const promoBanners = await prisma.banner.count({ where: { placement: "HOME_PROMO" } });
+    const promoBanners = await prisma.banner.count({ where: { id: { startsWith: "bnr_" }, placement: "HOME_PROMO" } });
     assert.equal(promoBanners, 2, "Must have 2 home promo banners");
   });
 

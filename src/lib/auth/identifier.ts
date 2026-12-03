@@ -15,6 +15,45 @@ export type NormalizedIdentifier = {
   channel: "SMS" | "EMAIL";
 };
 
+export function normalizeIndianPhone(input: string): NormalizedIdentifier {
+  const value = input.trim();
+
+  if (/[a-zA-Z@]/.test(value)) {
+    throw new z.ZodError([
+      {
+        code: "custom",
+        path: ["identifier"],
+        message: "Enter a valid 10-digit Indian mobile number (not an email).",
+        input: value,
+      },
+    ]);
+  }
+
+  const digits = value.replace(/[^\d]/g, "");
+  let phone = digits;
+
+  if (phone.length === 12 && phone.startsWith("91")) {
+    phone = `+${phone}`;
+  } else if (phone.length === 10) {
+    phone = `+91${phone}`;
+  } else if (phone.length === 11 && phone.startsWith("0")) {
+    phone = `+91${phone.slice(1)}`;
+  }
+
+  if (!/^\+91[6-9]\d{9}$/.test(phone)) {
+    throw new z.ZodError([
+      {
+        code: "custom",
+        path: ["identifier"],
+        message: "Enter a valid 10-digit Indian mobile number.",
+        input: value,
+      },
+    ]);
+  }
+
+  return { identifier: phone, channel: "SMS" };
+}
+
 export function normalizeIdentifier(input: string): NormalizedIdentifier {
   const value = input.trim();
 
@@ -59,5 +98,5 @@ export function normalizeIdentifier(input: string): NormalizedIdentifier {
 }
 
 export function isDevOtpCodeExposed(): boolean {
-  return env.OTP_DEV_MODE;
+  return process.env.NODE_ENV !== "production" && env.OTP_DEV_MODE;
 }

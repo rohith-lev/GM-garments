@@ -1,4 +1,4 @@
-import { PrismaClient, Role, BannerPlacement, OfferKind, DiscountType, ProductStatus, AddressType, type Prisma } from "@prisma/client";
+import { PrismaClient, Role, BannerPlacement, OfferKind, DiscountType, ProductStatus, AddressType, OrderStatus, type Prisma } from "@prisma/client";
 import argon2 from "argon2";
 
 const prisma = new PrismaClient();
@@ -22,6 +22,13 @@ const settings: Array<{
 ];
 
 async function main() {
+  // 0. Ensure PostgreSQL extensions
+  try {
+    await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS pg_trgm;`);
+  } catch (err) {
+    console.warn("Could not enable pg_trgm extension automatically:", err);
+  }
+
   console.info("--> Seeding store settings...");
   for (const setting of settings) {
     await prisma.setting.upsert({
@@ -152,10 +159,16 @@ async function main() {
   // 3. Serviceable Delivery Pincodes
   console.info("--> Seeding Delivery Pincodes...");
   const pincodes = [
+    { pinCode: "641601", city: "Tirupur", state: "Tamil Nadu", estimatedDaysMin: 1, estimatedDaysMax: 2 },
+    { pinCode: "641602", city: "Tirupur", state: "Tamil Nadu", estimatedDaysMin: 1, estimatedDaysMax: 2 },
+    { pinCode: "641603", city: "Tirupur", state: "Tamil Nadu", estimatedDaysMin: 1, estimatedDaysMax: 2 },
+    { pinCode: "638313", city: "Erode", state: "Tamil Nadu", estimatedDaysMin: 1, estimatedDaysMax: 2 },
+    { pinCode: "638001", city: "Erode", state: "Tamil Nadu", estimatedDaysMin: 1, estimatedDaysMax: 2 },
+    { pinCode: "641001", city: "Coimbatore", state: "Tamil Nadu", estimatedDaysMin: 1, estimatedDaysMax: 2 },
     { pinCode: "560103", city: "Bengaluru", state: "Karnataka", estimatedDaysMin: 2, estimatedDaysMax: 4 },
     { pinCode: "400076", city: "Mumbai", state: "Maharashtra", estimatedDaysMin: 2, estimatedDaysMax: 4 },
     { pinCode: "110001", city: "New Delhi", state: "Delhi", estimatedDaysMin: 3, estimatedDaysMax: 5 },
-    { pinCode: "600001", city: "Chennai", state: "Tamil Nadu", estimatedDaysMin: 3, estimatedDaysMax: 5 },
+    { pinCode: "600001", city: "Chennai", state: "Tamil Nadu", estimatedDaysMin: 2, estimatedDaysMax: 4 },
     { pinCode: "500001", city: "Hyderabad", state: "Telangana", estimatedDaysMin: 2, estimatedDaysMax: 4 },
     { pinCode: "700001", city: "Kolkata", state: "West Bengal", estimatedDaysMin: 3, estimatedDaysMax: 6 },
   ];
@@ -521,28 +534,29 @@ async function main() {
     });
   }
 
-  // 8. 1,000 Products with Variants, Stock, and 3 Images Each
+  // 8. Seed Products with Variants, Stock, and 3 Images Each (default: 10 per category = 90 total)
+  const leafCategories = [
+    "cat_men_tshirts",
+    "cat_men_shirts",
+    "cat_men_jeans",
+    "cat_women_tops",
+    "cat_women_dresses",
+    "cat_yoga_mats",
+    "cat_gym_wear",
+    "cat_footwear",
+    "cat_bags",
+  ];
+  const productsPerCategory = Math.max(1, Number(process.env.SEED_PRODUCTS_PER_CATEGORY || 10));
+  const TARGET_COUNT = productsPerCategory * leafCategories.length;
+
   console.info("--> Checking existing product count...");
   const currentCount = await prisma.product.count();
-  const TARGET_COUNT = 1000;
 
   if (currentCount >= TARGET_COUNT) {
     console.info(`--> Products already seeded (${currentCount} >= ${TARGET_COUNT}).`);
   } else {
     const countNeeded = TARGET_COUNT - currentCount;
-    console.info(`--> Seeding ${countNeeded} products with variants, stock and 3 images each...`);
-
-    const leafCategories = [
-      "cat_men_tshirts",
-      "cat_men_shirts",
-      "cat_men_jeans",
-      "cat_women_tops",
-      "cat_women_dresses",
-      "cat_yoga_mats",
-      "cat_gym_wear",
-      "cat_footwear",
-      "cat_bags",
-    ];
+    console.info(`--> Seeding ${countNeeded} products (${productsPerCategory} per category) with variants, stock and 3 images each...`);
 
     const brandIds = brandsData.map((b) => b.id);
 
@@ -755,7 +769,7 @@ async function main() {
       },
       update: {
         title: "Men's Surplus Duo: Oxford Shirt + Tailored Chino",
-        comboPricePaise: 249900,
+        comboPricePaise: 89900,
         isActive: true,
       },
     });
@@ -784,8 +798,104 @@ async function main() {
       },
       update: {
         title: "ZenFlex Yoga & Training Starter Pack",
-        comboPricePaise: 189900,
+        comboPricePaise: 109900,
         isActive: true,
+      },
+    });
+  }
+
+  // 10. Seed 12 Flipkart-Style Category Circles
+  console.info("--> Seeding 12 Flipkart-Style Category Circles...");
+  const { DEFAULT_CATEGORY_CIRCLES } = await import("../src/lib/catalog/category-circles-data");
+  for (let i = 0; i < DEFAULT_CATEGORY_CIRCLES.length; i++) {
+    const c = DEFAULT_CATEGORY_CIRCLES[i]!;
+    await prisma.categoryCircle.upsert({
+      where: { id: c.id },
+      create: {
+        id: c.id,
+        name: c.name,
+        href: c.href,
+        imageUrl: c.imageUrl,
+        subtitle: c.subtitle || null,
+        badge: c.badge || null,
+        isOffer: Boolean(c.isOffer),
+        position: i,
+        priority: 100 - i,
+        isActive: true,
+      },
+      update: {
+        name: c.name,
+        href: c.href,
+        imageUrl: c.imageUrl,
+        subtitle: c.subtitle || null,
+        badge: c.badge || null,
+        isOffer: Boolean(c.isOffer),
+        position: i,
+        isActive: true,
+      },
+    });
+  }
+
+  // 11. Seed sample customer order for logistics and fulfillment verification
+  console.info("--> Seeding Sample Logistics Orders...");
+  const existingOrders = await prisma.order.count();
+  if (existingOrders === 0 && cust1 && sampleShirt && sampleShirt.variants[0]) {
+    const variant = sampleShirt.variants[0];
+    await prisma.order.create({
+      data: {
+        id: "ord_demo_fulfillment_001",
+        number: "GM-202611-1001",
+        userId: cust1.id,
+        email: cust1.email || "aarav.sharma@example.com",
+        phone: cust1.phone || "+919876543210",
+        status: OrderStatus.PAID,
+        mrpTotalPaise: variant.mrpPaise,
+        subtotalPaise: variant.pricePaise,
+        itemDiscountPaise: 0,
+        couponDiscountPaise: 0,
+        shippingPaise: 0,
+        taxPaise: 0,
+        totalPaise: variant.pricePaise,
+        currency: "INR",
+        shippingAddress: {
+          name: cust1.name,
+          phone: cust1.phone || "+919876543210",
+          addressLine1: "124 Cotton Market Road",
+          city: "Tirupur",
+          state: "Tamil Nadu",
+          pincode: "641601",
+          country: "India",
+        },
+        items: {
+          create: [
+            {
+              productId: sampleShirt.id,
+              variantId: variant.id,
+              productName: sampleShirt.name,
+              variantLabel: variant.size || "Standard",
+              sku: variant.sku,
+              imageUrl: "/brand/gm-official-badge-cropped.png",
+              quantity: 1,
+              unitPricePaise: variant.pricePaise,
+              unitMrpPaise: variant.mrpPaise,
+              taxRate: 5,
+              taxPaise: Math.round(variant.pricePaise * 0.05),
+              totalPaise: variant.pricePaise,
+            },
+          ],
+        },
+        payments: {
+          create: [
+            {
+              amountPaise: variant.pricePaise,
+              currency: "INR",
+              provider: "RAZORPAY",
+              status: "CAPTURED",
+              providerPaymentId: "pay_demo_test_001",
+              providerOrderId: "order_demo_test_001",
+            },
+          ],
+        },
       },
     });
   }

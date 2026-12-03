@@ -4,18 +4,33 @@
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
+  /* Brand */
+  --color-lime: var(--lime);
+  --color-lime-dark: var(--lime-dark);
+  --color-lime-soft: var(--lime-soft);
+  --color-lime-light: var(--lime-light);
+
+  /* Primary aliases */
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+
+  /* Legacy aliases mapped to new brand tokens */
+  --color-gold: var(--lime);
+  --color-gold-dark: var(--lime-dark);
+  --color-gold-soft: var(--lime-soft);
+  --color-cream: var(--lime-light);
+
+  /* Neutrals */
+  --color-midnight: var(--midnight);
   --color-ink: var(--ink);
   --color-charcoal: var(--charcoal);
-  --color-surface: var(--white);
-  --color-page: var(--page);
-  --color-cream: var(--cream);
-  --color-line: var(--line);
   --color-muted: var(--muted);
-  --color-gold: var(--gold);
-  --color-gold-dark: var(--gold-dark);
-  --color-gold-soft: var(--gold-soft);
-  --color-primary: var(--yellow);
-  --color-primary-soft: var(--yellow-light);
+  --color-line: var(--line);
+  --color-page: var(--page);
+  --color-surface: var(--white);
+  --color-silver: var(--silver);
+
+  /* Status */
   --color-success: var(--success);
   --color-success-text: var(--success-text);
   --color-danger: var(--danger);
@@ -48,6 +63,7 @@
   *,
   ::before,
   ::after {
+    box-sizing: border-box;
     border-color: var(--line);
   }
 
@@ -55,15 +71,20 @@
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
     background-color: var(--page);
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {
     min-height: 100vh;
     background-color: var(--page);
-    background-image: 
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255, 233, 170, 0.35), transparent 70%),
-      radial-gradient(circle 600px at 100% 30%, rgba(245, 185, 0, 0.08), transparent 80%),
-      radial-gradient(circle 500px at 0% 70%, rgba(255, 233, 170, 0.25), transparent 80%);
+    overflow-x: hidden;
+    max-width: 100%;
+    position: relative;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(231, 245, 190, 0.35), transparent 70%),
+      radial-gradient(circle 600px at 100% 30%, rgba(168, 217, 47, 0.06), transparent 80%),
+      radial-gradient(circle 500px at 0% 70%, rgba(231, 245, 190, 0.25), transparent 80%);
     background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-sans);

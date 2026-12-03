@@ -103,7 +103,9 @@ export function ProductsClientTable({
       if (stockFilter) params.set("stockLevel", stockFilter);
       if (sortBy) params.set("sort", sortBy);
 
-      const res = await fetch(`/api/admin/products?${params.toString()}`);
+      const res = await fetch(`/api/admin/products?${params.toString()}`, {
+        cache: "no-store",
+      });
       if (!res.ok) throw new Error("Failed to load products");
       const data = await res.json();
       if (data.ok) {
@@ -469,6 +471,7 @@ export function ProductsClientTable({
                             src={prod.imageUrl}
                             alt={prod.imageAlt}
                             fill
+                            sizes="40px"
                             className="object-contain p-0.5"
                           />
                         ) : (

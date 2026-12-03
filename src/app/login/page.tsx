@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 
+import { ClientRedirect } from "@/components/auth/client-redirect";
 import { CustomerLoginForm } from "@/components/auth/customer-login-form";
 import { Wordmark } from "@/components/layout/wordmark";
 import { getCustomerSession } from "@/lib/auth/session";
@@ -18,13 +18,15 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const session = await getCustomerSession();
-  if (session) redirect("/account");
-
   const params = await searchParams;
   const next =
-    params.next?.startsWith("/") && !params.next.startsWith("//")
+    params.next?.startsWith("/") && !params.next.startsWith("//") && !params.next.startsWith("/\\")
       ? params.next
       : "/account";
+
+  if (session) {
+    return <ClientRedirect to={next} />;
+  }
 
   return (
     <main id="main-content" className="min-h-screen bg-page">

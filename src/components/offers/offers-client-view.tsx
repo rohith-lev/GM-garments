@@ -79,7 +79,7 @@ export function OffersClientView({
   combos: ComboOffer[];
   coupons: CouponItem[];
 }) {
-  const { addItem, setIsCartOpen } = useCart();
+  const { addItem } = useCart();
   const { toast } = useToast();
   const [copiedCode, setCopiedCode] = React.useState<string | null>(null);
 
@@ -114,7 +114,6 @@ export function OffersClientView({
       );
     });
 
-    setIsCartOpen(true);
     toast({
       title: "Combo Added to Cart!",
       description: `${combo.title} (${combo.items.length} items) added at special bundle price.`,

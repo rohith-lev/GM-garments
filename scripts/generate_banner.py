@@ -25,7 +25,7 @@ def main():
     code = str(data.get('code') or '').strip().upper()
     slug = sanitize_slug(data.get('slug') or title)
 
-    W, H = 1600, 520
+    W, H = 1500, 500
     img = Image.new('RGB', (W, H), (14, 16, 22))
     draw = ImageDraw.Draw(img)
 
@@ -38,9 +38,9 @@ def main():
         draw.line([(x, 0), (x, H)], fill=(r, g, b))
 
     # Gold rings/arcs
-    draw.arc([W - 420, -140, W + 120, 400], 0, 360, fill=(245, 158, 11), width=2)
-    draw.arc([W - 360, -90, W + 60, 340], 0, 360, fill=(229, 193, 88), width=1)
-    draw.arc([W - 260, 170, W + 260, 690], 0, 360, fill=(245, 158, 11), width=2)
+    draw.arc([W - 390, -120, W + 110, 380], 0, 360, fill=(245, 158, 11), width=2)
+    draw.arc([W - 330, -70, W + 50, 320], 0, 360, fill=(229, 193, 88), width=1)
+    draw.arc([W - 240, 160, W + 240, 640], 0, 360, fill=(245, 158, 11), width=2)
 
     # Composite official brand badge
     badge_paths = [
@@ -52,10 +52,10 @@ def main():
         if os.path.exists(bp):
             try:
                 badge = Image.open(bp).convert('RGBA')
-                new_h = 300
+                new_h = 280
                 new_w = int(new_h * (badge.width / badge.height))
                 badge = badge.resize((new_w, new_h), Image.Resampling.LANCZOS)
-                img.paste(badge, (W - new_w - 90, (H - new_h) // 2), badge)
+                img.paste(badge, (W - new_w - 80, (H - new_h) // 2), badge)
                 break
             except Exception:
                 pass

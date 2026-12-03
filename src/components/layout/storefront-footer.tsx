@@ -1,12 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ShieldCheck, Truck, CreditCard, Award, MapPin, Mail, Phone } from "lucide-react";
+import { STORE_POLICY_INFO } from "@/lib/config/policies";
 
 export function StorefrontFooter() {
   return (
-    <footer className="mt-16 border-t border-line bg-[#17191F] text-white/80">
-      {/* Brand Trust Strip (Warm Cream & Soft Gold) */}
-      <div className="border-b border-line bg-[#FFF9EC] py-6 text-charcoal">
+    <footer className="mt-16 border-t border-line bg-[#17191F] text-white/80 pb-28 md:pb-0 w-full max-w-full overflow-hidden">
+      {/* Brand Trust Strip (Soft Lime & Crisp Charcoal) */}
+      <div className="border-b border-line bg-lime-light py-6 text-charcoal">
         <div className="container-page grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="flex items-center gap-3">
             <div className="grid size-10 shrink-0 place-items-center rounded-full bg-gold-soft text-charcoal">
@@ -55,30 +56,38 @@ export function StorefrontFooter() {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-5">
           {/* Col 1: Brand Info & Logo */}
           <div className="space-y-4 md:col-span-2">
-            <Link href="/" className="inline-block" aria-label="GM Garments home">
+            <Link href="/" className="inline-flex items-center gap-3" aria-label="GM Garments home">
               <Image
-                src="/brand/gm-logo-full.png"
+                src="/brand/gm-logo-transparent.png"
                 alt="GM GARMENTS - Wholesale Textile & Garment Solutions - Tirupur"
-                width={240}
-                height={60}
-                className="h-11 w-auto object-contain"
+                width={56}
+                height={56}
+                className="size-14 rounded-lg object-contain"
               />
+              <div>
+                <span className="block font-serif text-lg font-black tracking-wider text-lime uppercase">
+                  GM GARMENTS
+                </span>
+                <span className="block text-[10px] font-bold tracking-widest text-white/70 uppercase">
+                  Wholesale &amp; Retail • Tirupur
+                </span>
+              </div>
             </Link>
             <p className="max-w-md text-xs leading-relaxed text-white/70">
               <strong className="text-white">GM Garments</strong> is your premier wholesale and retail destination for export quality textiles, garments, activewear, and fashion apparel, rooted directly in Tirupur&apos;s renowned textile manufacturing mills.
             </p>
             <div className="space-y-1.5 text-xs text-white/70">
               <p className="flex items-center gap-2">
-                <MapPin className="size-3.5 text-primary" />
-                <span>Textile City Hub, Avinashi Road, Tirupur, Tamil Nadu 641602</span>
+                <MapPin className="size-3.5 text-primary shrink-0" />
+                <span>{STORE_POLICY_INFO.address}</span>
               </p>
               <p className="flex items-center gap-2">
-                <Mail className="size-3.5 text-primary" />
-                <span>orders@gmgarments.com</span>
+                <Mail className="size-3.5 text-primary shrink-0" />
+                <span>{STORE_POLICY_INFO.email}</span>
               </p>
               <p className="flex items-center gap-2">
-                <Phone className="size-3.5 text-primary" />
-                <span>+91 98765 43210 (Mon-Sat, 9 AM - 8 PM IST)</span>
+                <Phone className="size-3.5 text-primary shrink-0" />
+                <span>{STORE_POLICY_INFO.phone} ({STORE_POLICY_INFO.supportHours})</span>
               </p>
             </div>
           </div>
@@ -127,7 +136,7 @@ export function StorefrontFooter() {
 
           {/* Col 3: Customer Care */}
           <div className="space-y-3">
-            <h4 className="text-xs font-black uppercase tracking-wider text-white">Customer Help</h4>
+            <h4 className="text-xs font-black uppercase tracking-wider text-white">Customer Help &amp; Policies</h4>
             <ul className="space-y-2 text-xs">
               <li>
                 <Link href="/account" className="text-white/70 hover:text-primary transition-colors">
@@ -135,23 +144,28 @@ export function StorefrontFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/account" className="text-white/70 hover:text-primary transition-colors">
-                  Returns &amp; Refunds
+                <Link href="/policies/contact" className="text-white/70 hover:text-primary transition-colors">
+                  Contact Us
                 </Link>
               </li>
               <li>
-                <Link href="/account" className="text-white/70 hover:text-primary transition-colors">
-                  Shipping Policy
+                <Link href="/policies/shipping" className="text-white/70 hover:text-primary transition-colors">
+                  Shipping &amp; Delivery Policy
                 </Link>
               </li>
               <li>
-                <Link href="/account" className="text-white/70 hover:text-primary transition-colors">
-                  FAQ &amp; Sizing Guide
+                <Link href="/policies/refund" className="text-white/70 hover:text-primary transition-colors">
+                  Refund &amp; Cancellation Policy
                 </Link>
               </li>
               <li>
-                <Link href="/admin/login" className="text-white/50 hover:text-primary transition-colors">
-                  Admin Portal
+                <Link href="/policies/terms" className="text-white/70 hover:text-primary transition-colors">
+                  Terms &amp; Conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/policies/privacy" className="text-white/70 hover:text-primary transition-colors">
+                  Privacy Policy
                 </Link>
               </li>
             </ul>

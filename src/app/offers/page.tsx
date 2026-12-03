@@ -4,8 +4,8 @@ import { getCategoryTree } from "@/lib/catalog/queries";
 import { StorefrontHeader } from "@/components/layout/storefront-header";
 import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
-import { CartSheet } from "@/components/cart/cart-sheet";
 import { OffersClientView } from "@/components/offers/offers-client-view";
+import { imageUrl } from "@/lib/catalog/media";
 
 export const metadata: Metadata = {
   title: "Special Offers & Combo Bundles | GM Garments",
@@ -87,7 +87,7 @@ export default async function OffersPage() {
       variantLabel: it.variant ? `${it.variant.size || "M"} • ${it.variant.colorName || "Pure"}` : "Standard",
       pricePaise: it.variant ? it.variant.pricePaise : it.product.minPricePaise,
       mrpPaise: it.product.maxMrpPaise,
-      imageUrl: it.product.images[0]?.publicId || "/placeholder.svg",
+      imageUrl: imageUrl(it.product.images[0]?.publicId, 240),
       sku: it.variant?.sku || `SKU-${it.productId.slice(0, 8)}`,
     })),
   }));
@@ -108,9 +108,8 @@ export default async function OffersPage() {
     <div className="min-h-screen bg-page flex flex-col">
       <StorefrontHeader />
       <CategoryBar categories={categoryTree} />
-      <CartSheet />
 
-      <main className="flex-1 pb-16">
+      <main className="flex-1 pb-24 md:pb-16 w-full max-w-full overflow-x-hidden">
         <OffersClientView
           offers={serializedOffers}
           combos={serializedCombos}

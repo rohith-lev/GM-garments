@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { BannersClientManager } from "@/components/admin/banners-client-manager";
+import { resolveBannerImageUrl } from "@/lib/banners/banner-utils";
 
 export const metadata: Metadata = {
   title: "Hero Banners Management",
@@ -22,6 +23,8 @@ export default async function AdminBannersPage() {
 
   const serializedBanners = banners.map((b) => ({
     ...b,
+    desktopImagePublicId: resolveBannerImageUrl(b.desktopImagePublicId),
+    mobileImagePublicId: resolveBannerImageUrl(b.mobileImagePublicId),
     startsAt: b.startsAt ? b.startsAt.toISOString() : null,
     endsAt: b.endsAt ? b.endsAt.toISOString() : null,
   }));

@@ -18,8 +18,14 @@ import {
   Tag,
   X,
   ExternalLink,
+  CircleDot,
+  Truck,
+  Boxes,
+  Users,
+  MessageSquare,
 } from "lucide-react";
 
+import { AdminOrderAlert } from "@/components/admin/admin-order-alert";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils/cn";
@@ -33,10 +39,15 @@ type AdminUser = {
 
 const baseNav = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/orders", label: "Orders", icon: Truck },
+  { href: "/admin/customers", label: "Customers", icon: Users },
+  { href: "/admin/inventory", label: "Inventory", icon: Boxes },
   { href: "/admin/products", label: "Products", icon: ShoppingBag },
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/banners", label: "Hero Banners", icon: ImageIcon },
+  { href: "/admin/category-circles", label: "Category Circles", icon: CircleDot },
   { href: "/admin/offers", label: "Offers & Combos", icon: Tag },
+  { href: "/admin/campaigns", label: "SMS Campaigns", icon: MessageSquare },
   { href: "/", label: "View Storefront", icon: Store },
 ];
 
@@ -84,11 +95,11 @@ export function AdminShell({
       <div className={cn("flex h-16 items-center border-b border-white/10 px-4 bg-[#0D0E12]", collapsed && "justify-center px-2")}>
         <Link href="/admin" className="flex min-h-11 items-center gap-3" aria-label="Admin dashboard">
           <Image
-            src="/brand/gm-symbol.png"
+            src="/brand/gm-logo-transparent.png"
             alt="GM Garments"
             width={40}
             height={40}
-            className="size-9 object-contain shrink-0"
+            className="size-9 rounded-md object-contain shrink-0"
           />
           {!collapsed ? (
             <div className="flex flex-col">
@@ -267,6 +278,7 @@ export function AdminShell({
           </div>
         </div>
       ) : null}
+      <AdminOrderAlert />
     </div>
   );
 }

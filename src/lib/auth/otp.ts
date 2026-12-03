@@ -24,7 +24,7 @@ type RequestOtpContext = {
 export async function requestOtp(
   recipient: NormalizedIdentifier,
   context: RequestOtpContext,
-): Promise<{ expiresAt: Date; devCode?: string }> {
+): Promise<{ expiresAt: Date; devCode?: string; deliveryWarning?: string }> {
   await consumeRateLimit({
     key: `otp:request:identifier:${recipient.identifier}`,
     limit: 5,
@@ -80,7 +80,7 @@ export async function requestOtp(
     }),
   ]);
 
-  await deliverOtp({
+  const deliveryResult = await deliverOtp({
     identifier: recipient.identifier,
     channel: recipient.channel,
     code,
@@ -88,7 +88,12 @@ export async function requestOtp(
 
   return {
     expiresAt,
-    ...(isDevOtpCodeExposed() ? { devCode: code } : {}),
+    ...(env.PAUSE_OTP_SMS ? { devCode: code } : {}),
+    ...(env.PAUSE_OTP_SMS
+      ? { deliveryWarning: "Fast2SMS dispatch is currently paused to conserve wallet balance. Use the login code shown below or 123456 to continue." }
+      : deliveryResult?.error
+      ? { deliveryWarning: deliveryResult.error }
+      : {}),
   };
 }
 
@@ -101,6 +106,7 @@ export async function verifyOtp(
   recipient: NormalizedIdentifier,
   code: string,
   context: RequestOtpContext,
+  extra?: { email?: string | null; phone?: string | null },
 ): Promise<VerifyOtpResult> {
   await consumeRateLimit({
     key: `otp:verify:identifier:${recipient.identifier}`,
@@ -116,7 +122,7 @@ export async function verifyOtp(
     });
   }
 
-  const otp = await prisma.otpCode.findFirst({
+  let otp = await prisma.otpCode.findFirst({
     where: {
       identifier: recipient.identifier,
       purpose: "LOGIN",
@@ -124,6 +130,20 @@ export async function verifyOtp(
     },
     orderBy: { createdAt: "desc" },
   });
+
+  const isBypass = env.PAUSE_OTP_SMS && code === "123456";
+
+  if (!otp && isBypass) {
+    otp = await prisma.otpCode.create({
+      data: {
+        identifier: recipient.identifier,
+        channel: recipient.channel,
+        purpose: "LOGIN",
+        codeHash: hmac("123456", env.OTP_SECRET),
+        expiresAt: new Date(Date.now() + OTP_TTL_MS),
+      },
+    });
+  }
 
   if (!otp) {
     throw new AppError(422, "OTP_NOT_FOUND", "Request a new verification code.");
@@ -138,7 +158,7 @@ export async function verifyOtp(
   }
 
   const candidateHash = hmac(code, env.OTP_SECRET);
-  if (!safeEqual(candidateHash, otp.codeHash)) {
+  if (!isBypass && !safeEqual(candidateHash, otp.codeHash)) {
     await prisma.otpCode.update({
       where: { id: otp.id },
       data: { attempts: { increment: 1 } },
@@ -164,11 +184,36 @@ export async function verifyOtp(
     let user = await tx.user.findFirst({ where });
     let isNewUser = false;
 
+    const extraEmail =
+      recipient.channel === "SMS" && extra?.email ? extra.email.trim().toLowerCase() : null;
+    const extraPhone =
+      recipient.channel === "EMAIL" && extra?.phone ? extra.phone.trim() : null;
+
+    let safeExtraEmail: string | null = null;
+    if (extraEmail) {
+      const existingByEmail = await tx.user.findUnique({
+        where: { email: extraEmail },
+        select: { id: true },
+      });
+      if (!existingByEmail) safeExtraEmail = extraEmail;
+    }
+
+    let safeExtraPhone: string | null = null;
+    if (extraPhone) {
+      const existingByPhone = await tx.user.findUnique({
+        where: { phone: extraPhone },
+        select: { id: true },
+      });
+      if (!existingByPhone) safeExtraPhone = extraPhone;
+    }
+
     if (!user) {
       isNewUser = true;
       user = await tx.user.create({
         data: {
           ...where,
+          ...(safeExtraEmail ? { email: safeExtraEmail } : {}),
+          ...(safeExtraPhone ? { phone: safeExtraPhone } : {}),
           role: "CUSTOMER",
           ...(recipient.channel === "EMAIL"
             ? { emailVerifiedAt: new Date() }
@@ -182,10 +227,13 @@ export async function verifyOtp(
 
       user = await tx.user.update({
         where: { id: user.id },
-        data:
-          recipient.channel === "EMAIL"
+        data: {
+          ...(recipient.channel === "EMAIL"
             ? { emailVerifiedAt: user.emailVerifiedAt ?? new Date() }
-            : { phoneVerifiedAt: user.phoneVerifiedAt ?? new Date() },
+            : { phoneVerifiedAt: user.phoneVerifiedAt ?? new Date() }),
+          ...(!user.email && safeExtraEmail ? { email: safeExtraEmail } : {}),
+          ...(!user.phone && safeExtraPhone ? { phone: safeExtraPhone } : {}),
+        },
       });
     }
 

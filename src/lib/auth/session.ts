@@ -13,8 +13,10 @@ import { hasPermission, type Permission } from "@/lib/auth/permissions";
 const SESSION_COOKIE = "gm_session";
 const ADMIN_SESSION_COOKIE = "gm_admin_session";
 
-const CUSTOMER_SESSION_SECONDS = 60 * 60 * 24 * 30;
-const ADMIN_SESSION_SECONDS = 60 * 60 * 12;
+// Permanent customer session: 400 days (maximum standard browser cookie duration)
+// Refreshes rolling on every visit so returning customers stay logged in indefinitely without SMS draining!
+const CUSTOMER_SESSION_SECONDS = 60 * 60 * 24 * 400; // 400 days (~1.1 years)
+const ADMIN_SESSION_SECONDS = 60 * 60 * 24 * 14; // 14 days for admin/staff
 
 export type AuthenticatedSession = {
   sessionId: string;
@@ -36,7 +38,8 @@ export async function createSession(
 ): Promise<void> {
   const token = createOpaqueToken();
   const tokenHash = sha256(token);
-  const expiresAt = new Date(Date.now() + sessionSeconds(kind) * 1000);
+  const duration = sessionSeconds(kind);
+  const expiresAt = new Date(Date.now() + duration * 1000);
 
   await prisma.session.create({
     data: {
@@ -56,8 +59,31 @@ export async function createSession(
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
+    maxAge: duration,
     priority: kind === "ADMIN" ? "high" : "medium",
   });
+}
+
+export async function touchCustomerSession(sessionId: string): Promise<void> {
+  const newExpiresAt = new Date(Date.now() + CUSTOMER_SESSION_SECONDS * 1000);
+  await prisma.session.update({
+    where: { id: sessionId },
+    data: { expiresAt: newExpiresAt },
+  });
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  if (token) {
+    cookieStore.set(SESSION_COOKIE, token, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: "lax",
+      path: "/",
+      expires: newExpiresAt,
+      maxAge: CUSTOMER_SESSION_SECONDS,
+      priority: "medium",
+    });
+  }
 }
 
 async function readSession(kind: SessionKind): Promise<AuthenticatedSession | null> {
@@ -65,17 +91,32 @@ async function readSession(kind: SessionKind): Promise<AuthenticatedSession | nu
   const token = cookieStore.get(cookieName(kind))?.value;
   if (!token) return null;
 
+  const now = new Date();
   const session = await prisma.session.findFirst({
     where: {
       tokenHash: sha256(token),
       kind,
-      expiresAt: { gt: new Date() },
+      expiresAt: { gt: now },
       user: { isActive: true },
     },
     include: { user: true },
   });
 
   if (!session) return null;
+
+  // Rolling extension in DB so customer sessions never lapse for active users
+  if (kind === "CUSTOMER") {
+    const daysRemaining = (session.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+    if (daysRemaining < 365) {
+      prisma.session
+        .update({
+          where: { id: session.id },
+          data: { expiresAt: new Date(Date.now() + CUSTOMER_SESSION_SECONDS * 1000) },
+        })
+        .catch(() => {});
+    }
+  }
+
   return { sessionId: session.id, user: session.user };
 }
 

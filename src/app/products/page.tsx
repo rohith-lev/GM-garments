@@ -9,7 +9,6 @@ import { StorefrontHeader } from "@/components/layout/storefront-header";
 import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { ProductCard, type ProductCardData } from "@/components/ui/product-card";
-import { CartSheet } from "@/components/cart/cart-sheet";
 import { cn } from "@/lib/utils/cn";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +91,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     if (inStock) current.set("inStock", "true");
     if (sort) current.set("sort", sort);
 
+    const isPageOverride = "page" in overrides;
+
     Object.entries(overrides).forEach(([key, val]) => {
       if (val === null || val === undefined || val === false) {
         current.delete(key);
@@ -100,8 +101,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       }
     });
 
-    current.delete("page"); // Reset page when filter changes
-    return `/products?${current.toString()}`;
+    if (!isPageOverride) {
+      current.delete("page"); // Reset page only when filter changes
+    } else if (overrides.page === 1) {
+      current.delete("page"); // Page 1 is default, keep URL clean
+    }
+
+    const qs = current.toString();
+    return qs ? `/products?${qs}` : "/products";
   };
 
   const activeFiltersCount = [category, brand, minPrice, maxPrice, rating, discount, inStock].filter(Boolean).length;
@@ -110,9 +117,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     <div className="min-h-screen bg-page flex flex-col">
       <StorefrontHeader />
       <CategoryBar categories={categoryTree} />
-      <CartSheet />
 
-      <main className="container-page flex-1 py-4 md:py-6">
+      <main className="container-page flex-1 py-4 md:py-6 pb-24 md:pb-6 w-full max-w-full overflow-x-hidden">
         {/* Breadcrumbs */}
         <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-muted">
           <Link href="/" className="hover:text-ink">Home</Link>
@@ -321,7 +327,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               <div className="flex items-center gap-1 text-xs overflow-x-auto [scrollbar-width:none]">
                 <span className="text-muted font-semibold mr-1 shrink-0">Sort By:</span>
                 {[
-                  { label: "Popularity", value: "popular" },
+                  { label: "Featured & Top Offers", value: "popular" },
+                  { label: "Highest Discount", value: "discount" },
                   { label: "Price -- Low to High", value: "price-asc" },
                   { label: "Price -- High to Low", value: "price-desc" },
                   { label: "Customer Rating", value: "rating" },
@@ -433,12 +440,51 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     "rounded-control border border-line px-3.5 py-2 text-xs font-bold transition-colors",
                     page <= 1 ? "pointer-events-none opacity-40" : "hover:bg-page text-ink",
                   )}
+                  aria-disabled={page <= 1}
                 >
                   &larr; Previous
                 </Link>
 
-                <div className="flex items-center gap-1 text-xs font-bold">
-                  <span>Page {page} of {listing.totalPages}</span>
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <span className="sm:hidden text-muted">
+                    Page {page} of {listing.totalPages}
+                  </span>
+                  <div className="hidden sm:flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, listing.totalPages) }, (_, i) => {
+                      let pageNum = i + 1;
+                      if (listing.totalPages > 5) {
+                        if (page <= 3) pageNum = i + 1;
+                        else if (page >= listing.totalPages - 2) pageNum = listing.totalPages - 4 + i;
+                        else pageNum = page - 2 + i;
+                      }
+                      const isActive = pageNum === page;
+                      return (
+                        <Link
+                          key={pageNum}
+                          href={createFilterUrl({ page: pageNum })}
+                          className={cn(
+                            "grid size-8 place-items-center rounded-lg border text-xs font-bold transition-colors",
+                            isActive
+                              ? "border-gold bg-gold text-charcoal shadow-xs"
+                              : "border-line bg-surface text-ink hover:bg-page hover:border-gold/50",
+                          )}
+                        >
+                          {pageNum}
+                        </Link>
+                      );
+                    })}
+                    {listing.totalPages > 5 && page < listing.totalPages - 2 && (
+                      <span className="px-1 text-muted">...</span>
+                    )}
+                    {listing.totalPages > 5 && page < listing.totalPages - 2 && (
+                      <Link
+                        href={createFilterUrl({ page: listing.totalPages })}
+                        className="grid size-8 place-items-center rounded-lg border border-line bg-surface text-xs font-bold text-ink hover:bg-page"
+                      >
+                        {listing.totalPages}
+                      </Link>
+                    )}
+                  </div>
                 </div>
 
                 <Link
@@ -447,6 +493,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     "rounded-control border border-line px-3.5 py-2 text-xs font-bold transition-colors",
                     page >= listing.totalPages ? "pointer-events-none opacity-40" : "hover:bg-page text-ink",
                   )}
+                  aria-disabled={page >= listing.totalPages}
                 >
                   Next &rarr;
                 </Link>

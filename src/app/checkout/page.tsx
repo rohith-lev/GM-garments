@@ -9,11 +9,18 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function CheckoutPage() {
+export default async function CheckoutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
+  const params = await searchParams;
+  const isBuyNowMode = params.mode === "buy-now";
+
   return (
     <div className="min-h-screen bg-page">
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
-      <CheckoutClient />
+      <CheckoutClient isBuyNowMode={isBuyNowMode} />
     </div>
   );
 }

@@ -45,10 +45,23 @@ type FormVariant = {
   colorHex: string;
   priceRupees: number;
   mrpRupees: number;
+  offerPercent: number;
   onHand: number;
   lowStockThreshold: number;
   isActive: boolean;
 };
+
+function calcOfferPercent(mrp: number, price: number): number {
+  if (mrp <= 0 || price <= 0 || price > mrp) return 0;
+  return Math.round(((mrp - price) / mrp) * 100);
+}
+
+function calcSellingFromOffer(mrp: number, offerPct: number): number {
+  const safeMrp = Math.max(0, Number.isFinite(mrp) ? mrp : 0);
+  const clampedOffer = Math.min(99, Math.max(0, Number.isFinite(offerPct) ? offerPct : 0));
+  if (safeMrp <= 0) return 0;
+  return Math.max(1, Math.round(safeMrp * (1 - clampedOffer / 100)));
+}
 
 type FormImage = {
   id: string;
@@ -56,6 +69,13 @@ type FormImage = {
   altText: string;
   isPrimary: boolean;
   position: number;
+  variantId?: string | null;
+};
+
+type PendingUpload = {
+  file: File;
+  previewUrl: string;
+  colorName: string;
 };
 
 type SpecRow = {
@@ -79,7 +99,11 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
   const [slug, setSlug] = React.useState(initialData?.slug || "");
   const [isSlugManual, setIsSlugManual] = React.useState(Boolean(initialData?.slug));
   const [categoryId, setCategoryId] = React.useState(initialData?.category?.id || initialData?.categoryId || "");
+  const [brandList, setBrandList] = React.useState<BrandItem[]>(brands);
   const [brandId, setBrandId] = React.useState(initialData?.brand?.id || initialData?.brandId || "");
+  const [brandMode, setBrandMode] = React.useState<"idle" | "create" | "rename">("idle");
+  const [brandNameInput, setBrandNameInput] = React.useState("");
+  const [savingBrand, setSavingBrand] = React.useState(false);
   const [description, setDescription] = React.useState(initialData?.description || "");
   const [status, setStatus] = React.useState<"DRAFT" | "PUBLISHED">(initialData?.status || "DRAFT");
   const [isFeatured, setIsFeatured] = React.useState(Boolean(initialData?.isFeatured));
@@ -110,18 +134,23 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
 
   // Variants
   const defaultVariants: FormVariant[] = initialData?.variants?.length
-    ? initialData.variants.map((v: any) => ({
-        id: v.id,
-        sku: v.sku,
-        size: v.size || "M",
-        colorName: v.colorName || "Pure White",
-        colorHex: v.colorHex || "#FFFFFF",
-        priceRupees: (v.pricePaise || 0) / 100,
-        mrpRupees: (v.mrpPaise || 0) / 100,
-        onHand: v.onHand ?? 10,
-        lowStockThreshold: v.lowStockThreshold ?? 5,
-        isActive: v.isActive !== false,
-      }))
+    ? initialData.variants.map((v: any) => {
+        const priceRupees = (v.pricePaise || 0) / 100;
+        const mrpRupees = (v.mrpPaise || 0) / 100;
+        return {
+          id: v.id,
+          sku: v.sku,
+          size: v.size || "M",
+          colorName: v.colorName || "Pure White",
+          colorHex: v.colorHex || "#FFFFFF",
+          priceRupees,
+          mrpRupees,
+          offerPercent: calcOfferPercent(mrpRupees, priceRupees),
+          onHand: v.onHand ?? 10,
+          lowStockThreshold: v.lowStockThreshold ?? 5,
+          isActive: v.isActive !== false,
+        };
+      })
     : [
         {
           sku: "",
@@ -130,6 +159,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           colorHex: "#FFFFFF",
           priceRupees: 899,
           mrpRupees: 1499,
+          offerPercent: 40,
           onHand: 25,
           lowStockThreshold: 5,
           isActive: true,
@@ -146,14 +176,38 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
       altText: img.altText || "Product image",
       isPrimary: Boolean(img.isPrimary || idx === 0),
       position: img.position ?? idx,
+      variantId: img.variantId ?? null,
     })),
   );
-  const [pendingFiles, setPendingFiles] = React.useState<File[]>([]);
+  const [pendingFiles, setPendingFiles] = React.useState<PendingUpload[]>([]);
   const [uploadingImages, setUploadingImages] = React.useState(false);
 
-  // Quick pricing
-  const [quickPrice, setQuickPrice] = React.useState<number>(variants[0]?.priceRupees || 899);
+  const uniqueVariantColors = React.useMemo(
+    () =>
+      Array.from(
+        new Set(
+          variants
+            .map((v) => v.colorName.trim())
+            .filter(Boolean),
+        ),
+      ),
+    [variants],
+  );
+
+  const variantColorById = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of variants) {
+      if (v.id && v.colorName.trim()) {
+        map.set(v.id, v.colorName.trim());
+      }
+    }
+    return map;
+  }, [variants]);
+
+  // Quick pricing (MRP + Offer % -> Selling Price)
   const [quickMrp, setQuickMrp] = React.useState<number>(variants[0]?.mrpRupees || 1499);
+  const [quickOffer, setQuickOffer] = React.useState<number>(variants[0]?.offerPercent ?? 40);
+  const quickPrice = calcSellingFromOffer(quickMrp, quickOffer);
 
   // Status & Validation
   const [saving, setSaving] = React.useState(false);
@@ -178,6 +232,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
       setSlug(generateSlug(nextName));
     }
   };
+
+  const [quickSaving, setQuickSaving] = React.useState(false);
 
   // Prevent accidental unload
   React.useEffect(() => {
@@ -227,20 +283,52 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
   // Variant helpers
   const updateVariant = (index: number, field: keyof FormVariant, val: any) => {
     const next = [...variants];
-    (next[index] as any)[field] = val;
+    const current = { ...next[index]! };
+    (current as any)[field] = val;
+
+    if (field === "mrpRupees") {
+      current.priceRupees = calcSellingFromOffer(Number(val), current.offerPercent);
+    } else if (field === "offerPercent") {
+      const clamped = Math.min(99, Math.max(0, Number(val) || 0));
+      current.offerPercent = clamped;
+      current.priceRupees = calcSellingFromOffer(current.mrpRupees, clamped);
+    }
+
+    next[index] = current;
     setVariants(next);
+    setIsDirty(true);
+  };
+
+  const handleBulkPricingChange = (nextMrp: number, nextOffer: number) => {
+    const clampedOffer = Math.min(99, Math.max(0, Number.isFinite(nextOffer) ? nextOffer : 0));
+    const safeMrp = Math.max(0, Number.isFinite(nextMrp) ? nextMrp : 0);
+    const computedSelling = calcSellingFromOffer(safeMrp, clampedOffer);
+
+    setQuickMrp(safeMrp);
+    setQuickOffer(clampedOffer);
+    setVariants((prev) =>
+      prev.map((v) => ({
+        ...v,
+        mrpRupees: safeMrp,
+        offerPercent: clampedOffer,
+        priceRupees: computedSelling,
+      })),
+    );
     setIsDirty(true);
   };
 
   const addVariant = () => {
     const last = variants[variants.length - 1];
+    const mrp = last?.mrpRupees || quickMrp;
+    const offer = last?.offerPercent ?? quickOffer;
     const newVariant: FormVariant = {
       sku: slug ? `${slug}-${variants.length + 1}`.toUpperCase() : "",
       size: "L",
       colorName: last?.colorName || "Pure White",
       colorHex: last?.colorHex || "#FFFFFF",
-      priceRupees: last?.priceRupees || quickPrice,
-      mrpRupees: last?.mrpRupees || quickMrp,
+      mrpRupees: mrp,
+      offerPercent: offer,
+      priceRupees: calcSellingFromOffer(mrp, offer),
       onHand: 15,
       lowStockThreshold: 5,
       isActive: true,
@@ -258,16 +346,57 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
     setIsDirty(true);
   };
 
-  const applyQuickPriceToAll = () => {
-    setVariants(
-      variants.map((v) => ({
-        ...v,
-        priceRupees: quickPrice,
-        mrpRupees: quickMrp,
-      })),
-    );
-    setIsDirty(true);
-    toast({ title: "Updated all variant prices", variant: "success" });
+  const applyAndSaveQuickPrice = async () => {
+    if (!isEdit) return;
+
+    if (quickMrp <= 0 || quickPrice <= 0 || quickMrp < quickPrice) {
+      toast({
+        title: "Invalid Pricing",
+        description: "MRP must be greater than ₹0 and Offer % must be between 0% and 99%.",
+        variant: "error",
+      });
+      return;
+    }
+
+    setQuickSaving(true);
+    try {
+      const pricePaise = Math.round(quickPrice * 100);
+      const mrpPaise = Math.round(quickMrp * 100);
+
+      const failed: string[] = [];
+      for (const v of variants) {
+        if (v.id) {
+          const res = await fetch(`/api/admin/variants/${v.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pricePaise, mrpPaise }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            failed.push(err.error?.message || `Failed to update variant ${v.sku}`);
+          }
+        }
+      }
+
+      if (failed.length > 0) {
+        throw new Error(failed.join("; "));
+      }
+
+      toast({
+        title: "All variant prices saved to database!",
+        description: `Updated MRP to ₹${quickMrp} (${quickOffer}% off → ₹${quickPrice}).`,
+        variant: "success",
+      });
+      router.refresh();
+    } catch (err: any) {
+      toast({
+        title: "Failed to save prices",
+        description: err.message || "Could not update variant prices.",
+        variant: "error",
+      });
+    } finally {
+      setQuickSaving(false);
+    }
   };
 
   // Images helpers
@@ -313,10 +442,43 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
         setUploadingImages(false);
       }
     } else {
-      // Create mode: hold in pending
-      setPendingFiles((prev) => [...prev, ...Array.from(files)]);
+      // Create mode: hold in pending with preview + optional color tag
+      const queued = Array.from(files).map((file) => ({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        colorName: "",
+      }));
+      setPendingFiles((prev) => [...prev, ...queued]);
       setIsDirty(true);
       toast({ title: `${files.length} images queued for upload upon creation`, variant: "info" });
+    }
+  };
+
+  const assignImageColor = async (imgId: string, colorName: string) => {
+    const matchedVariant = colorName
+      ? variants.find((v) => v.colorName.trim() === colorName && v.id)
+      : undefined;
+    const nextVariantId = matchedVariant?.id ?? null;
+
+    setImages((prev) =>
+      prev.map((img) =>
+        img.id === imgId ? { ...img, variantId: nextVariantId } : img,
+      ),
+    );
+
+    try {
+      const res = await fetch(`/api/admin/images/${imgId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ variantId: nextVariantId }),
+      });
+      if (!res.ok) throw new Error("Failed to assign color");
+      toast({
+        title: colorName ? `Image assigned to ${colorName}` : "Image set to All Colors",
+        variant: "success",
+      });
+    } catch (err: any) {
+      toast({ title: err.message || "Failed to update image color", variant: "error" });
     }
   };
 
@@ -432,7 +594,14 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           isTrending,
           tags,
           variants: variants.map((v, i) => ({
-            sku: v.sku.trim() || `${slug}-${v.size}-${i + 1}`.toUpperCase(),
+            sku:
+              v.sku.trim() ||
+              `${slug}-${v.size || "STD"}-${i + 1}`
+                .toUpperCase()
+                .replace(/[^A-Z0-9-]+/g, "-")
+                .replace(/-+/g, "-")
+                .replace(/^-|-$/g, "")
+                .slice(0, 64),
             size: v.size.trim() || null,
             sizeOrder: i,
             colorName: v.colorName.trim() || null,
@@ -462,17 +631,21 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
 
         // Upload any queued images
         if (pendingFiles.length > 0) {
-          for (const file of pendingFiles) {
+          for (const item of pendingFiles) {
             const formData = new FormData();
-            formData.append("file", file);
+            formData.append("file", item.file);
             formData.append("productId", createdId);
             formData.append("altText", `${name} image`);
+            if (item.colorName) {
+              formData.append("colorName", item.colorName);
+            }
             await fetch("/api/admin/uploads", { method: "POST", body: formData });
           }
         }
 
         setIsDirty(false);
         toast({ title: "Product created successfully!", variant: "success" });
+        router.refresh();
         router.push("/admin/products");
       } else {
         // UPDATE PRODUCT
@@ -505,23 +678,38 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
 
         // Update status if changed
         if (status !== initialData.status) {
-          await fetch(`/api/admin/products/${initialData.id}/status`, {
+          const statusRes = await fetch(`/api/admin/products/${initialData.id}/status`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status }),
           });
+          if (!statusRes.ok) {
+            const errData = await statusRes.json().catch(() => ({}));
+            throw new Error(errData.error?.message || "Failed to update product status");
+          }
         }
 
         // Delete removed variants
         for (const varId of deletedVariantIds) {
-          await fetch(`/api/admin/variants/${varId}`, { method: "DELETE" });
+          const delRes = await fetch(`/api/admin/variants/${varId}`, { method: "DELETE" });
+          if (!delRes.ok) {
+            const errData = await delRes.json().catch(() => ({}));
+            throw new Error(errData.error?.message || "Failed to delete removed variant");
+          }
         }
 
         // Save variants: update existing or create new
         for (let i = 0; i < variants.length; i++) {
           const v = variants[i]!;
           const varPayload = {
-            sku: v.sku.trim() || `${slug}-${v.size}-${i + 1}`.toUpperCase(),
+            sku:
+              v.sku.trim() ||
+              `${slug}-${v.size || "STD"}-${i + 1}`
+                .toUpperCase()
+                .replace(/[^A-Z0-9-]+/g, "-")
+                .replace(/-+/g, "-")
+                .replace(/^-|-$/g, "")
+                .slice(0, 64),
             size: v.size.trim() || null,
             sizeOrder: i,
             colorName: v.colorName.trim() || null,
@@ -535,22 +723,31 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           };
 
           if (v.id) {
-            await fetch(`/api/admin/variants/${v.id}`, {
+            const res = await fetch(`/api/admin/variants/${v.id}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(varPayload),
             });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.error?.message || `Failed to update variant ${v.sku}`);
+            }
           } else {
-            await fetch(`/api/admin/products/${initialData.id}/variants`, {
+            const res = await fetch(`/api/admin/products/${initialData.id}/variants`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(varPayload),
             });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.error?.message || `Failed to create variant ${v.sku}`);
+            }
           }
         }
 
         setIsDirty(false);
         toast({ title: "Product updated successfully!", variant: "success" });
+        router.refresh();
         router.push("/admin/products");
       }
     } catch (err: any) {
@@ -563,7 +760,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
   return (
     <form onSubmit={handleSubmit} className="space-y-6 pb-16">
       {/* Top sticky bar */}
-      <div className="flex flex-col gap-3 rounded border border-line bg-surface p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sticky top-0 z-20">
+      <div className="flex flex-col gap-3 rounded border border-line bg-surface p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sticky top-14 z-20">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/products"
@@ -687,22 +884,128 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">Brand</label>
-                  <select
-                    value={brandId}
-                    onChange={(e) => {
-                      setBrandId(e.target.value);
-                      setIsDirty(true);
-                    }}
-                    className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
-                  >
-                    <option value="">No brand selected</option>
-                    {brands.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-ink">Brand</label>
+                    <div className="flex items-center gap-2">
+                      {brandId && brandMode === "idle" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const current = brandList.find((b) => b.id === brandId);
+                            setBrandNameInput(current?.name || "");
+                            setBrandMode("rename");
+                          }}
+                          className="text-[11px] font-semibold text-muted hover:text-ink cursor-pointer"
+                        >
+                          Rename
+                        </button>
+                      )}
+                      {brandMode === "idle" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBrandNameInput("");
+                            setBrandMode("create");
+                          }}
+                          className="text-[11px] font-bold text-gold-dark hover:underline cursor-pointer"
+                        >
+                          + New Brand
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {brandMode === "idle" ? (
+                    <select
+                      value={brandId}
+                      onChange={(e) => {
+                        setBrandId(e.target.value);
+                        setIsDirty(true);
+                      }}
+                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
+                    >
+                      <option value="">No brand selected</option>
+                      {brandList.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={brandNameInput}
+                        onChange={(e) => setBrandNameInput(e.target.value)}
+                        placeholder={brandMode === "create" ? "Enter new brand name..." : "Rename brand..."}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            setBrandMode("idle");
+                          }
+                        }}
+                        className="min-h-9 flex-1 rounded border border-gold bg-page px-3 text-xs text-ink focus:outline-none"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        disabled={savingBrand || !brandNameInput.trim()}
+                        onClick={async () => {
+                          const trimmed = brandNameInput.trim();
+                          if (!trimmed) return;
+                          setSavingBrand(true);
+                          try {
+                            if (brandMode === "create") {
+                              const res = await fetch("/api/admin/brands", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ name: trimmed }),
+                              });
+                              const json = await res.json();
+                              if (!res.ok || !json.ok) {
+                                throw new Error(json.error?.message || "Failed to create brand");
+                              }
+                              const created: BrandItem = { id: json.data.id, name: trimmed };
+                              setBrandList((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+                              setBrandId(created.id);
+                              setIsDirty(true);
+                              toast({ title: `Brand "${trimmed}" created`, variant: "success" });
+                            } else if (brandMode === "rename" && brandId) {
+                              const res = await fetch(`/api/admin/brands/${brandId}`, {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ name: trimmed }),
+                              });
+                              const json = await res.json();
+                              if (!res.ok || !json.ok) {
+                                throw new Error(json.error?.message || "Failed to rename brand");
+                              }
+                              setBrandList((prev) =>
+                                prev.map((b) => (b.id === brandId ? { ...b, name: trimmed } : b)),
+                              );
+                              setIsDirty(true);
+                              toast({ title: `Brand renamed to "${trimmed}"`, variant: "success" });
+                            }
+                            setBrandMode("idle");
+                          } catch (err: any) {
+                            toast({ title: err.message || "Brand update failed", variant: "error" });
+                          } finally {
+                            setSavingBrand(false);
+                          }
+                        }}
+                        className="min-h-9 rounded bg-ink px-3 text-xs font-bold text-white hover:bg-black disabled:opacity-50"
+                      >
+                        {savingBrand ? "..." : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingBrand}
+                        onClick={() => setBrandMode("idle")}
+                        className="min-h-9 rounded border border-line bg-surface px-2.5 text-xs font-semibold text-muted hover:text-ink"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -786,42 +1089,47 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
               </div>
             </div>
 
-            {/* Quick Pricing Apply Bar */}
+            {/* Quick Pricing Bar (MRP + Offer % -> Fixed Selling Price) */}
             <div className="flex flex-wrap items-center gap-3 rounded bg-page p-3 border border-line">
               <div className="text-xs font-semibold text-ink flex items-center gap-1">
                 <IndianRupee className="size-3.5 text-gold" />
-                <span>Bulk Price Sync:</span>
+                <span>Pricing (MRP + Offer %):</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-muted">Selling:</span>
+                <span className="text-[11px] text-muted">MRP (₹):</span>
                 <input
                   type="number"
-                  value={quickPrice}
-                  onChange={(e) => setQuickPrice(Number(e.target.value))}
-                  className="w-20 min-h-7 rounded border border-line bg-surface px-2 text-xs font-bold text-ink"
-                />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-muted">MRP:</span>
-                <input
-                  type="number"
+                  min={1}
                   value={quickMrp}
-                  onChange={(e) => setQuickMrp(Number(e.target.value))}
-                  className="w-20 min-h-7 rounded border border-line bg-surface px-2 text-xs font-bold text-ink"
+                  onChange={(e) => handleBulkPricingChange(Number(e.target.value), quickOffer)}
+                  className="w-24 min-h-7 rounded border border-line bg-surface px-2 text-xs font-bold text-ink"
                 />
               </div>
-              {quickMrp > 0 && quickPrice > 0 && quickMrp >= quickPrice && (
-                <span className="rounded bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-800">
-                  {Math.round(((quickMrp - quickPrice) / quickMrp) * 100)}% OFF
-                </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-muted">Offer (%):</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={99}
+                  value={quickOffer}
+                  onChange={(e) => handleBulkPricingChange(quickMrp, Number(e.target.value))}
+                  className="w-16 min-h-7 rounded border border-line bg-surface px-2 text-xs font-bold text-ink"
+                />
+              </div>
+              <span className="rounded bg-green-100 px-2.5 py-1 text-[11px] font-bold text-green-800">
+                Selling: ₹{quickPrice} ({quickOffer}% OFF)
+              </span>
+              {isEdit && (
+                <button
+                  type="button"
+                  disabled={quickSaving}
+                  onClick={applyAndSaveQuickPrice}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded bg-charcoal px-3 py-1 text-xs font-bold text-white hover:bg-black transition-colors disabled:opacity-50"
+                >
+                  {quickSaving ? <RefreshCw className="size-3 animate-spin" /> : <Save className="size-3" />}
+                  <span>{quickSaving ? "Saving..." : "Save Prices Now"}</span>
+                </button>
               )}
-              <button
-                type="button"
-                onClick={applyQuickPriceToAll}
-                className="ml-auto rounded border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-cream"
-              >
-                Apply to all variants
-              </button>
             </div>
 
             {errors.variants && <p className="text-xs text-danger">{errors.variants}</p>}
@@ -834,8 +1142,9 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                     <th className="py-2 px-1">Size</th>
                     <th className="py-2 px-1">Color</th>
                     <th className="py-2 px-1">SKU</th>
-                    <th className="py-2 px-1">Selling (₹)</th>
                     <th className="py-2 px-1">MRP (₹)</th>
+                    <th className="py-2 px-1">Offer (%)</th>
+                    <th className="py-2 px-1">Selling (₹)</th>
                     <th className="py-2 px-1">Stock</th>
                     <th className="py-2 px-1 text-center">Active</th>
                     <th className="py-2 px-1 text-right">Action</th>
@@ -843,11 +1152,6 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                 </thead>
                 <tbody className="divide-y divide-line">
                   {variants.map((v, idx) => {
-                    const discount =
-                      v.mrpRupees > 0 && v.priceRupees > 0
-                        ? Math.round(((v.mrpRupees - v.priceRupees) / v.mrpRupees) * 100)
-                        : 0;
-
                     return (
                       <tr key={v.id || `var-${idx}`} className="hover:bg-page/50">
                         <td className="py-2 px-1">
@@ -888,25 +1192,29 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                         <td className="py-2 px-1">
                           <input
                             type="number"
-                            value={v.priceRupees}
-                            onChange={(e) => updateVariant(idx, "priceRupees", Number(e.target.value))}
-                            className="w-20 min-h-7 rounded border border-line bg-page px-1.5 text-xs font-bold text-ink"
+                            min={1}
+                            value={v.mrpRupees}
+                            onChange={(e) => updateVariant(idx, "mrpRupees", Number(e.target.value))}
+                            className="w-20 min-h-7 rounded border border-line bg-page px-1.5 text-xs font-semibold text-ink"
                           />
                         </td>
                         <td className="py-2 px-1">
                           <div className="flex items-center gap-1">
                             <input
                               type="number"
-                              value={v.mrpRupees}
-                              onChange={(e) => updateVariant(idx, "mrpRupees", Number(e.target.value))}
-                              className="w-20 min-h-7 rounded border border-line bg-page px-1.5 text-xs text-muted"
+                              min={0}
+                              max={99}
+                              value={v.offerPercent}
+                              onChange={(e) => updateVariant(idx, "offerPercent", Number(e.target.value))}
+                              className="w-16 min-h-7 rounded border border-line bg-page px-1.5 text-xs font-semibold text-ink"
                             />
-                            {discount > 0 && (
-                              <span className="text-[10px] font-bold text-green-700 whitespace-nowrap">
-                                {discount}%
-                              </span>
-                            )}
+                            <span className="text-[11px] text-muted">%</span>
                           </div>
+                        </td>
+                        <td className="py-2 px-1">
+                          <span className="inline-flex min-h-7 items-center rounded bg-green-50 px-2 text-xs font-bold text-green-800 border border-green-200 whitespace-nowrap">
+                            ₹{v.priceRupees}
+                          </span>
                         </td>
                         <td className="py-2 px-1">
                           <input
@@ -996,7 +1304,25 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                       )}
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between px-1">
+                      <div className="mt-2 px-1">
+                        <label className="block text-[10px] font-semibold text-muted mb-0.5">
+                          Color Tag
+                        </label>
+                        <select
+                          value={(img.variantId && variantColorById.get(img.variantId)) || ""}
+                          onChange={(e) => assignImageColor(img.id, e.target.value)}
+                          className="w-full rounded border border-line bg-surface px-1.5 py-1 text-[11px] text-ink focus:border-gold focus:outline-none"
+                        >
+                          <option value="">All Colors (Default)</option>
+                          {uniqueVariantColors.map((col) => (
+                            <option key={col} value={col}>
+                              {col}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="mt-2 flex items-center justify-between px-1">
                       <span className="text-[10px] text-muted font-mono">#{idx + 1}</span>
 
                       <div className="flex items-center gap-1">
@@ -1031,13 +1357,46 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                   </div>
                 ))}
 
-                {pendingFiles.map((file, idx) => (
+                {pendingFiles.map((item, idx) => (
                   <div
                     key={`pending-${idx}`}
-                    className="relative aspect-square rounded border border-dashed border-gold/50 bg-cream/30 p-2 flex flex-col items-center justify-center text-center text-xs text-muted"
+                    className="group relative rounded border border-dashed border-gold/50 bg-cream/30 p-1.5 flex flex-col gap-1.5"
                   >
-                    <p className="font-semibold text-ink line-clamp-1">{file.name}</p>
-                    <p className="text-[10px] text-gold-dark mt-1">Pending creation upload</p>
+                    <div className="relative aspect-square w-full rounded overflow-hidden bg-surface">
+                      <img
+                        src={item.previewUrl}
+                        alt={item.file.name}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          URL.revokeObjectURL(item.previewUrl);
+                          setPendingFiles((prev) => prev.filter((_, i) => i !== idx));
+                        }}
+                        className="absolute top-1 right-1 size-6 inline-flex items-center justify-center rounded bg-surface/90 text-muted hover:text-danger shadow-xs"
+                        title="Remove queued image"
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    </div>
+                    <select
+                      value={item.colorName}
+                      onChange={(e) => {
+                        const col = e.target.value;
+                        setPendingFiles((prev) =>
+                          prev.map((p, i) => (i === idx ? { ...p, colorName: col } : p)),
+                        );
+                      }}
+                      className="w-full rounded border border-line bg-surface px-1.5 py-1 text-[11px] text-ink focus:border-gold focus:outline-none"
+                    >
+                      <option value="">All Colors (Default)</option>
+                      {uniqueVariantColors.map((col) => (
+                        <option key={col} value={col}>
+                          {col}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 ))}
               </div>
@@ -1198,6 +1557,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                   <option value={5}>5% (Garments &lt; ₹1k)</option>
                   <option value={12}>12% (Garments &gt; ₹1k)</option>
                   <option value={18}>18% (Accessories)</option>
+                  <option value={28}>28% (Special)</option>
                 </select>
               </div>
 
@@ -1217,6 +1577,21 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           </div>
         </div>
       </div>
+
+      {/* Floating Action Bar when unsaved changes exist */}
+      {isDirty && (
+        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-xl backdrop-blur-md">
+          <span className="text-xs font-medium text-ink hidden sm:inline">You have unsaved changes</span>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold text-charcoal hover:bg-primary-dark transition-all shadow-sm disabled:opacity-50"
+          >
+            {saving ? <RefreshCw className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+            <span>{saving ? "Saving..." : isEdit ? "Save Changes" : "Create Product"}</span>
+          </button>
+        </div>
+      )}
 
       {/* Confirm Image Delete Dialog */}
       <ConfirmDialog

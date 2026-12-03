@@ -32,9 +32,9 @@ export function CategoryBar({ categories }: { categories: CategoryBarItem[] }) {
   const [activeMenu, setActiveMenu] = React.useState<string | null>(null);
 
   return (
-    <nav aria-label="Product categories" className="relative border-b border-[#222631] bg-[#14161C] shadow-sm">
-      <div className="container-page flex items-center justify-between gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2">
-        <div className="flex items-center gap-1 md:gap-3">
+    <nav aria-label="Product categories" className="relative border-b border-[#222631] bg-[#14161C] shadow-sm w-full max-w-full overflow-hidden">
+      <div className="container-page flex items-center gap-1.5 md:gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2 min-w-0">
+        <div className="flex items-center gap-1 md:gap-3 shrink-0">
           {categories.map((cat) => {
             const Icon = categoryIconMap[cat.slug] || Layers;
             const hasChildren = cat.children && cat.children.length > 0;
@@ -48,7 +48,7 @@ export function CategoryBar({ categories }: { categories: CategoryBarItem[] }) {
               >
                 <Link
                   href={`/products?category=${cat.slug}`}
-                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#E2E5EB] transition-all hover:bg-[#1F232D] hover:text-white"
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#E2E5EB] transition-all hover:bg-[#1F232D] hover:text-white whitespace-nowrap"
                 >
                   <Icon className="size-4 text-gold shrink-0" />
                   <span>{cat.name}</span>
@@ -96,7 +96,7 @@ export function CategoryBar({ categories }: { categories: CategoryBarItem[] }) {
         {/* Curated Combo Bundles Strip Link */}
         <Link
           href="/offers"
-          className="flex items-center gap-1.5 rounded-full bg-[#1A1D24] border border-gold/30 hover:border-gold px-3.5 py-1 text-xs font-bold text-gold hover:text-white transition-all shrink-0 ml-auto"
+          className="flex items-center gap-1.5 rounded-full bg-[#1A1D24] border border-gold/30 hover:border-gold px-3.5 py-1 text-xs font-bold text-gold hover:text-white transition-all shrink-0 whitespace-nowrap md:ml-auto"
         >
           <Sparkles className="size-3.5 text-gold" />
           <span>Curated Combo Bundles</span>

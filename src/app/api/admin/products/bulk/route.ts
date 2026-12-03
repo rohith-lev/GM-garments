@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdminActor } from "@/lib/admin/actor";
@@ -9,28 +10,33 @@ import { writeAuditLog } from "@/lib/admin/audit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const productIdsSchema = z
+  .array(z.string().trim().min(1))
+  .min(1, "At least one product must be selected")
+  .max(100, "Maximum 100 products per bulk operation");
+
 const bulkActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("publish"),
-    productIds: z.array(z.string().trim().min(1)).min(1),
+    productIds: productIdsSchema,
   }),
   z.object({
     action: z.literal("unpublish"),
-    productIds: z.array(z.string().trim().min(1)).min(1),
+    productIds: productIdsSchema,
   }),
   z.object({
     action: z.literal("change_category"),
-    productIds: z.array(z.string().trim().min(1)).min(1),
+    productIds: productIdsSchema,
     categoryId: z.string().trim().min(1),
   }),
   z.object({
     action: z.literal("update_price_percent"),
-    productIds: z.array(z.string().trim().min(1)).min(1),
+    productIds: productIdsSchema,
     percentChange: z.coerce.number().min(-90).max(500),
   }),
   z.object({
     action: z.literal("delete"),
-    productIds: z.array(z.string().trim().min(1)).min(1),
+    productIds: productIdsSchema,
   }),
 ]);
 
@@ -82,19 +88,21 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        // Recalculate min/max
+        // Recalculate min/max from active variants
         const updatedVariants = await prisma.productVariant.findMany({
-          where: { productId: prod.id },
+          where: { productId: prod.id, isActive: true },
           select: { pricePaise: true, mrpPaise: true },
         });
-        const minPrice = Math.min(...updatedVariants.map((v) => v.pricePaise));
-        const maxPrice = Math.max(...updatedVariants.map((v) => v.pricePaise));
-        const maxMrp = Math.max(...updatedVariants.map((v) => v.mrpPaise));
+        if (updatedVariants.length > 0) {
+          const minPrice = Math.min(...updatedVariants.map((v) => v.pricePaise));
+          const maxPrice = Math.max(...updatedVariants.map((v) => v.pricePaise));
+          const maxMrp = Math.max(...updatedVariants.map((v) => v.mrpPaise));
 
-        await prisma.product.update({
-          where: { id: prod.id },
-          data: { minPricePaise: minPrice, maxPricePaise: maxPrice, maxMrpPaise: maxMrp },
-        });
+          await prisma.product.update({
+            where: { id: prod.id },
+            data: { minPricePaise: minPrice, maxPricePaise: maxPrice, maxMrpPaise: maxMrp },
+          });
+        }
         affectedCount++;
       }
     } else if (action === "delete") {
@@ -113,6 +121,10 @@ export async function POST(request: NextRequest) {
       ipHash: actor.ipHash,
       userAgent: actor.userAgent,
     });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
 
     return apiSuccess({ affectedCount });
   } catch (error) {

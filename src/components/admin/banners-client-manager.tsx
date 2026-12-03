@@ -10,7 +10,6 @@ import {
   Copy,
   ArrowUp,
   ArrowDown,
-  ExternalLink,
   Calendar,
   Clock,
   Eye,
@@ -20,12 +19,17 @@ import {
   Upload,
   Monitor,
   Smartphone,
+  Sparkles,
   CheckCircle2,
   AlertTriangle,
+  FolderOpen,
+  CircleDot,
+  ImageIcon,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { resolveBannerImageUrl } from "@/lib/banners/banner-utils";
 
 export type BannerItem = {
   id: string;
@@ -73,6 +77,14 @@ export function BannersClientManager({
   const [formIsActive, setFormIsActive] = React.useState(true);
   const [formErrors, setFormErrors] = React.useState<Record<string, string>>({});
   const [submitting, setSubmitting] = React.useState(false);
+
+  // Upload & Generator State
+  const [isUploadingDesktop, setIsUploadingDesktop] = React.useState(false);
+  const [isUploadingMobile, setIsUploadingMobile] = React.useState(false);
+  const [isGenerating, setIsGenerating] = React.useState(false);
+
+  const desktopFileInputRef = React.useRef<HTMLInputElement>(null);
+  const mobileFileInputRef = React.useRef<HTMLInputElement>(null);
 
   // Preview Mode
   const [previewTab, setPreviewTab] = React.useState<"desktop" | "mobile">("desktop");
@@ -233,6 +245,77 @@ export function BannersClientManager({
     }
   };
 
+  // Direct Image File Upload Handler
+  const handleFileUpload = async (file: File, target: "desktop" | "mobile") => {
+    if (target === "desktop") setIsUploadingDesktop(true);
+    else setIsUploadingMobile(true);
+
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("altText", `${formTitle || "Banner"} ${target} asset`);
+
+      const res = await fetch("/api/admin/uploads", {
+        method: "POST",
+        body: fd,
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error?.message || "Failed to upload image");
+
+      const uploadedUrl = data.data.url || data.data.secureUrl || data.data.publicId;
+      if (!uploadedUrl) {
+        throw new Error("Server upload completed but returned no valid URL");
+      }
+
+      if (target === "desktop") {
+        setFormDesktopImage(uploadedUrl);
+        // If mobile is still empty or placeholder, auto-populate mobile too
+        if (!formMobileImage || formMobileImage === "/placeholder-hero.svg" || formMobileImage.trim() === "") {
+          setFormMobileImage(uploadedUrl);
+        }
+      } else {
+        setFormMobileImage(uploadedUrl);
+      }
+
+      toast({ title: `${target === "desktop" ? "Desktop" : "Mobile"} banner uploaded!`, variant: "success" });
+    } catch (err: any) {
+      toast({ title: err.message || "Upload failed", variant: "error" });
+    } finally {
+      if (target === "desktop") setIsUploadingDesktop(false);
+      else setIsUploadingMobile(false);
+    }
+  };
+
+  // Auto-Generate Banner using GM Brand Crest and Python generator
+  const handleGenerateBanner = async () => {
+    const title = formTitle.trim() || "GM Garments Festive Drop";
+    setIsGenerating(true);
+    try {
+      const res = await fetch("/api/admin/banners/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          discount: "DIRECT SURPLUS • UP TO 50% OFF",
+          subtitle: "Premium Tirupur Knitwear & Cotton Collections",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error?.message || "Failed to generate banner");
+
+      const generatedUrl = data.data.url;
+      setFormDesktopImage(generatedUrl);
+      setFormMobileImage(generatedUrl);
+      toast({ title: "Custom high-res promotional banner generated!", variant: "success" });
+    } catch (err: any) {
+      toast({ title: err.message || "Generation failed", variant: "error" });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handleSubmitModal = async (e: React.FormEvent) => {
     e.preventDefault();
     const errors: Record<string, string> = {};
@@ -296,7 +379,7 @@ export function BannersClientManager({
   };
 
   return (
-    <div className="space-y-4 pb-16">
+    <div className="space-y-4 pb-16 font-sans">
       {/* Top Header Card */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-line bg-white p-5 shadow-soft">
         <div>
@@ -304,27 +387,42 @@ export function BannersClientManager({
             <span className="rounded bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold-dark uppercase tracking-wider">
               Storefront Merchandising
             </span>
-            <span className="text-xs text-muted">• Hero Carousel</span>
+            <span className="text-xs text-muted">• Hero Carousel &amp; Mid-page Banners</span>
           </div>
           <h1 className="mt-1 text-2xl font-black text-charcoal">Hero Banners ({banners.length})</h1>
           <p className="text-xs text-muted">
-            Manage home carousel slides, 1600x500 desktop &amp; 4:3 mobile banner assets, promotional schedules, and priority sequence.
+            Full admin access: upload custom 1600x500 banner assets, auto-generate AI banners with brand crest, schedule promotions, and control display order.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Section Switcher */}
+          <div className="inline-flex items-center rounded-lg border border-line bg-page p-1 shadow-2xs">
+            <div className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-ink shadow-xs border border-line/60">
+              <ImageIcon className="size-3.5 text-gold-dark" />
+              <span>Hero Banners</span>
+            </div>
+            <Link
+              href="/admin/category-circles"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink transition-colors"
+            >
+              <CircleDot className="size-3.5" />
+              <span>Category Circles</span>
+            </Link>
+          </div>
+
           <button
             type="button"
             onClick={refreshBanners}
             className="inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-white px-3 text-muted hover:text-ink transition-colors shadow-xs"
-            title="Refresh"
+            title="Refresh Banners"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-gold px-5 py-2 text-xs font-black uppercase text-charcoal shadow-sm hover:bg-gold-dark transition-transform hover:scale-105 active:scale-95"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-gold px-5 py-2 text-xs font-black uppercase text-charcoal shadow-sm hover:bg-gold-dark transition-transform hover:scale-105 active:scale-95 cursor-pointer"
           >
             <Plus className="size-4" />
             <span>Add Banner</span>
@@ -357,6 +455,8 @@ export function BannersClientManager({
               ) : (
                 banners.map((b, idx) => {
                   const status = getComputedStatus(b);
+                  const bannerImgSrc = resolveBannerImageUrl(b.desktopImagePublicId);
+
                   return (
                     <tr key={b.id} className="hover:bg-page/40 transition-colors">
                       <td className="py-3 px-3 text-center">
@@ -365,7 +465,8 @@ export function BannersClientManager({
                             type="button"
                             disabled={idx === 0}
                             onClick={() => handleMoveOrder(idx, "up")}
-                            className="size-5 inline-flex items-center justify-center rounded text-muted hover:text-ink disabled:opacity-20"
+                            className="size-5 inline-flex items-center justify-center rounded text-muted hover:text-ink disabled:opacity-20 cursor-pointer"
+                            title="Move up"
                           >
                             <ArrowUp className="size-3" />
                           </button>
@@ -374,7 +475,8 @@ export function BannersClientManager({
                             type="button"
                             disabled={idx === banners.length - 1}
                             onClick={() => handleMoveOrder(idx, "down")}
-                            className="size-5 inline-flex items-center justify-center rounded text-muted hover:text-ink disabled:opacity-20"
+                            className="size-5 inline-flex items-center justify-center rounded text-muted hover:text-ink disabled:opacity-20 cursor-pointer"
+                            title="Move down"
                           >
                             <ArrowDown className="size-3" />
                           </button>
@@ -382,9 +484,9 @@ export function BannersClientManager({
                       </td>
 
                       <td className="py-3 px-3">
-                        <div className="relative aspect-[16/5] w-28 overflow-hidden rounded border border-line bg-page">
+                        <div className="relative aspect-[3/1] w-28 overflow-hidden rounded border border-line bg-page shadow-2xs">
                           <Image
-                            src={b.desktopImagePublicId || "/placeholder-hero.svg"}
+                            src={bannerImgSrc}
                             alt={b.altText || b.title}
                             fill
                             className="object-cover"
@@ -448,23 +550,23 @@ export function BannersClientManager({
                             type="button"
                             onClick={() => handleToggleActive(b)}
                             title={b.isActive ? "Deactivate" : "Activate"}
-                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-page"
+                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-page cursor-pointer"
                           >
-                            {b.isActive ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                            {b.isActive ? <Eye className="size-3.5 text-success" /> : <EyeOff className="size-3.5 text-muted" />}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDuplicate(b)}
-                            title="Duplicate"
-                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-page"
+                            title="Duplicate as Draft"
+                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-page cursor-pointer"
                           >
                             <Copy className="size-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(b)}
-                            title="Edit"
-                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-page"
+                            title="Edit Banner"
+                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-page cursor-pointer"
                           >
                             <Edit2 className="size-3.5" />
                           </button>
@@ -472,7 +574,7 @@ export function BannersClientManager({
                             type="button"
                             onClick={() => setDeleteTargetId(b.id)}
                             title="Delete"
-                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-danger hover:bg-red-50"
+                            className="size-7 inline-flex items-center justify-center rounded text-muted hover:text-danger hover:bg-red-50 cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -487,37 +589,64 @@ export function BannersClientManager({
         </div>
       </div>
 
-      {/* Create / Edit Modal with Live Carousel Preview */}
+      {/* Hidden File Inputs */}
+      <input
+        ref={desktopFileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleFileUpload(file, "desktop");
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={mobileFileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleFileUpload(file, "mobile");
+          e.target.value = "";
+        }}
+      />
+
+      {/* Create / Edit Modal with Live Carousel Preview & Direct Upload */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl rounded-lg border border-line bg-surface p-6 shadow-2xl space-y-5 my-8">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto backdrop-blur-xs">
+          <div className="w-full max-w-4xl rounded-2xl border border-line bg-surface p-6 shadow-2xl space-y-5 my-8">
             <div className="flex items-center justify-between border-b border-line pb-3">
-              <h2 className="text-base font-bold text-ink">
-                {editingBanner ? `Edit Banner: ${editingBanner.title}` : "Create Hero Banner"}
-              </h2>
+              <div className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-gold" />
+                <h2 className="text-base font-bold text-ink">
+                  {editingBanner ? `Edit Banner: ${editingBanner.title}` : "Create Hero Banner"}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="text-muted hover:text-ink"
+                className="text-muted hover:text-ink cursor-pointer"
               >
                 <X className="size-5" />
               </button>
             </div>
 
             <form onSubmit={handleSubmitModal} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 {/* Form Fields Column */}
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-ink mb-1">
                       Banner Title <span className="text-danger">*</span>
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. ZenFlex Eco Mats & Props — Find Your True Flow"
+                      placeholder="e.g. Festive Gold Collection — Up to 50% Off"
                       value={formTitle}
                       onChange={(e) => setFormTitle(e.target.value)}
-                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
+                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-hidden"
                     />
                     {formErrors.title && <p className="text-[11px] text-danger mt-1">{formErrors.title}</p>}
                   </div>
@@ -527,7 +656,7 @@ export function BannersClientManager({
                     <select
                       value={formPlacement}
                       onChange={(e) => setFormPlacement(e.target.value)}
-                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
+                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-hidden"
                     >
                       <option value="HOME_HERO">HOME_HERO (Landing Page Top Carousel)</option>
                       <option value="HOME_PROMO">HOME_PROMO (Mid-page Deals Strip)</option>
@@ -535,34 +664,106 @@ export function BannersClientManager({
                     </select>
                   </div>
 
-                  {/* Desktop Image */}
+                  {/* Desktop Image with Upload & Auto-Generator */}
                   <div>
-                    <label className="block text-xs font-semibold text-ink mb-1">
-                      Desktop Image (1600x500 · 3.2:1 Ratio) <span className="text-danger">*</span>
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-ink">
+                        Desktop Image (3:1 Ratio · 1500×500 px) <span className="text-danger">*</span>
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => desktopFileInputRef.current?.click()}
+                          disabled={isUploadingDesktop}
+                          className="inline-flex items-center gap-1 rounded bg-page border border-line px-2 py-0.5 text-[10px] font-bold text-ink hover:border-gold hover:text-gold-dark transition-colors cursor-pointer"
+                        >
+                          <Upload className="size-3" />
+                          <span>{isUploadingDesktop ? "Uploading..." : "Upload File"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleGenerateBanner}
+                          disabled={isGenerating}
+                          className="inline-flex items-center gap-1 rounded bg-gold/15 border border-gold/40 px-2 py-0.5 text-[10px] font-bold text-gold-dark hover:bg-gold/30 transition-colors cursor-pointer"
+                        >
+                          <Sparkles className="size-3" />
+                          <span>{isGenerating ? "Generating..." : "AI Generate"}</span>
+                        </button>
+                      </div>
+                    </div>
+
                     <input
                       type="text"
-                      placeholder="/banners/banner-1.webp or image URL"
+                      placeholder="/uploads/banners/... or /brand/... or image URL"
                       value={formDesktopImage}
                       onChange={(e) => setFormDesktopImage(e.target.value)}
-                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink font-mono focus:border-gold focus:outline-none"
+                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink font-mono focus:border-gold focus:outline-hidden"
                     />
                     {formErrors.desktopImage && (
                       <p className="text-[11px] text-danger mt-1">{formErrors.desktopImage}</p>
                     )}
+
+                    {/* Quick Presets */}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted">
+                      <span>Presets:</span>
+                      <button
+                        type="button"
+                        onClick={() => setFormDesktopImage("/placeholder-hero.svg")}
+                        className="rounded bg-page px-1.5 py-0.5 hover:text-ink border border-line cursor-pointer"
+                      >
+                        Default Hero Vector
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormDesktopImage("/uploads/banners/festive-combo-17211625490.png")}
+                        className="rounded bg-page px-1.5 py-0.5 hover:text-ink border border-line cursor-pointer"
+                      >
+                        Festive Gold Combo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormDesktopImage("/brand/gm-logo-transparent.png")}
+                        className="rounded bg-page px-1.5 py-0.5 hover:text-ink border border-line cursor-pointer"
+                      >
+                        Official Crest Badge
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Mobile Image */}
+                  {/* Mobile Image with Upload */}
                   <div>
-                    <label className="block text-xs font-semibold text-ink mb-1">
-                      Mobile Image (4:3 Ratio) <span className="text-danger">*</span>
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-ink">
+                        Mobile Image (3:1 Ratio · 1500×500 px or Same as Desktop) <span className="text-danger">*</span>
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setFormMobileImage(formDesktopImage)}
+                          className="inline-flex items-center gap-1 rounded bg-page border border-line px-2 py-0.5 text-[10px] font-bold text-muted hover:text-ink cursor-pointer"
+                          title="Copy Desktop image URL"
+                        >
+                          <Copy className="size-3" />
+                          <span>Same as Desktop</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => mobileFileInputRef.current?.click()}
+                          disabled={isUploadingMobile}
+                          className="inline-flex items-center gap-1 rounded bg-page border border-line px-2 py-0.5 text-[10px] font-bold text-ink hover:border-gold hover:text-gold-dark transition-colors cursor-pointer"
+                        >
+                          <Upload className="size-3" />
+                          <span>{isUploadingMobile ? "Uploading..." : "Upload File"}</span>
+                        </button>
+                      </div>
+                    </div>
+
                     <input
                       type="text"
-                      placeholder="/banners/banner-1-mobile.webp or image URL"
+                      placeholder="/uploads/banners/... or image URL"
                       value={formMobileImage}
                       onChange={(e) => setFormMobileImage(e.target.value)}
-                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink font-mono focus:border-gold focus:outline-none"
+                      className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink font-mono focus:border-gold focus:outline-hidden"
                     />
                     {formErrors.mobileImage && (
                       <p className="text-[11px] text-danger mt-1">{formErrors.mobileImage}</p>
@@ -583,7 +784,7 @@ export function BannersClientManager({
                           else if (lt === "product") setFormLinkUrl("/products");
                           else setFormLinkUrl("https://");
                         }}
-                        className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
+                        className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-hidden"
                       >
                         <option value="category">Category</option>
                         <option value="product">Product</option>
@@ -600,7 +801,7 @@ export function BannersClientManager({
                         <select
                           value={formLinkUrl}
                           onChange={(e) => setFormLinkUrl(e.target.value)}
-                          className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
+                          className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-hidden"
                         >
                           {categories.map((c) => (
                             <option key={c.id} value={`/products?category=${c.slug}`}>
@@ -613,7 +814,7 @@ export function BannersClientManager({
                           type="text"
                           value={formLinkUrl}
                           onChange={(e) => setFormLinkUrl(e.target.value)}
-                          className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
+                          className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-hidden"
                         />
                       )}
                     </div>
@@ -629,7 +830,7 @@ export function BannersClientManager({
                         type="datetime-local"
                         value={formStartsAt}
                         onChange={(e) => setFormStartsAt(e.target.value)}
-                        className="min-h-9 w-full rounded border border-line bg-page px-2 text-xs text-ink focus:border-gold focus:outline-none"
+                        className="min-h-9 w-full rounded border border-line bg-page px-2 text-xs text-ink focus:border-gold focus:outline-hidden"
                       />
                     </div>
 
@@ -641,7 +842,7 @@ export function BannersClientManager({
                         type="datetime-local"
                         value={formEndsAt}
                         onChange={(e) => setFormEndsAt(e.target.value)}
-                        className="min-h-9 w-full rounded border border-line bg-page px-2 text-xs text-ink focus:border-gold focus:outline-none"
+                        className="min-h-9 w-full rounded border border-line bg-page px-2 text-xs text-ink focus:border-gold focus:outline-hidden"
                       />
                       {formErrors.endsAt && (
                         <p className="text-[11px] text-danger mt-1">{formErrors.endsAt}</p>
@@ -673,14 +874,14 @@ export function BannersClientManager({
                 </div>
 
                 {/* Live Preview Panel Column */}
-                <div className="rounded border border-line bg-page p-4 space-y-3">
+                <div className="rounded-xl border border-line bg-page p-4 space-y-3 flex flex-col">
                   <div className="flex items-center justify-between border-b border-line pb-2">
                     <span className="text-xs font-bold text-ink">Live Carousel Preview</span>
                     <div className="flex items-center gap-1 rounded bg-surface p-1 border border-line">
                       <button
                         type="button"
                         onClick={() => setPreviewTab("desktop")}
-                        className={`flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold transition-colors ${
+                        className={`flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${
                           previewTab === "desktop" ? "bg-primary text-charcoal shadow-xs" : "text-muted hover:text-ink"
                         }`}
                       >
@@ -690,7 +891,7 @@ export function BannersClientManager({
                       <button
                         type="button"
                         onClick={() => setPreviewTab("mobile")}
-                        className={`flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold transition-colors ${
+                        className={`flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${
                           previewTab === "mobile" ? "bg-primary text-charcoal shadow-xs" : "text-muted hover:text-ink"
                         }`}
                       >
@@ -701,42 +902,52 @@ export function BannersClientManager({
                   </div>
 
                   {previewTab === "desktop" ? (
-                    <div className="space-y-2">
-                      <div className="relative aspect-[16/5] w-full overflow-hidden rounded border border-line bg-surface">
+                    <div className="space-y-2 flex-1 flex flex-col justify-center">
+                      <div className="relative aspect-[3/1] w-full overflow-hidden rounded-xl border border-line bg-surface shadow-xs">
                         <Image
-                          src={formDesktopImage || "/placeholder-hero.svg"}
+                          src={resolveBannerImageUrl(formDesktopImage)}
                           alt={formTitle || "Banner preview"}
                           fill
                           className="object-cover"
-                          sizes="500px"
+                          sizes="600px"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-transparent to-transparent p-4 flex flex-col justify-end text-white">
-                          <span className="rounded bg-gold/90 px-1.5 py-0.5 text-[9px] font-bold text-charcoal self-start mb-1">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/30 p-4 flex flex-col justify-between text-white">
+                          <span className="rounded bg-lime/90 px-1.5 py-0.5 text-[9px] font-bold text-charcoal self-end">
                             SPECIAL FEATURE
                           </span>
-                          <p className="text-sm font-black line-clamp-1">{formTitle || "Your Banner Headline"}</p>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-gold mt-1">
-                            <span>Explore Collection &rarr;</span>
-                          </span>
+                          <div className="flex items-end justify-between gap-3">
+                            <p className="text-sm sm:text-base font-black line-clamp-1">{formTitle || "Your Banner Headline"}</p>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-gold shrink-0">
+                              <span>Explore Collection &rarr;</span>
+                            </span>
+                          </div>
                         </div>
                       </div>
-                      <p className="text-[10px] text-muted text-center">1600 × 500 px ratio preview</p>
+                      <p className="text-[10px] text-muted text-center">1500 × 500 px (3:1 ratio) desktop carousel view</p>
                     </div>
                   ) : (
-                    <div className="space-y-2 flex flex-col items-center">
-                      <div className="relative aspect-[4/3] w-48 overflow-hidden rounded border border-line bg-surface">
+                    <div className="space-y-2 flex-1 flex flex-col items-center justify-center">
+                      <div className="relative aspect-[3/1] w-full max-w-[360px] overflow-hidden rounded-xl border border-line bg-surface shadow-xs">
                         <Image
-                          src={formMobileImage || formDesktopImage || "/placeholder-hero.svg"}
+                          src={resolveBannerImageUrl(formMobileImage || formDesktopImage)}
                           alt={formTitle || "Mobile preview"}
                           fill
                           className="object-cover"
-                          sizes="200px"
+                          sizes="360px"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2.5 flex flex-col justify-end text-white">
-                          <p className="text-xs font-black line-clamp-2">{formTitle || "Your Banner Headline"}</p>
+                        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/20 to-transparent p-2.5 sm:p-3 flex flex-col justify-between text-white">
+                          <span className="rounded bg-lime/90 px-1.5 py-0.5 text-[8px] font-bold text-charcoal self-end">
+                            SPECIAL FEATURE
+                          </span>
+                          <div>
+                            <p className="text-[11px] font-black line-clamp-1">{formTitle || "Your Banner Headline"}</p>
+                            <span className="inline-flex items-center gap-1 text-[9px] font-bold text-gold mt-0.5">
+                              <span>Explore Collection &rarr;</span>
+                            </span>
+                          </div>
                         </div>
                       </div>
-                      <p className="text-[10px] text-muted text-center">4 : 3 ratio mobile preview</p>
+                      <p className="text-[10px] text-muted text-center">3 : 1 ratio mobile view (edge-to-edge responsive)</p>
                     </div>
                   )}
                 </div>
@@ -746,14 +957,14 @@ export function BannersClientManager({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="min-h-9 rounded border border-line bg-page px-4 text-xs font-semibold text-muted hover:text-ink"
+                  className="min-h-9 rounded-full border border-line bg-page px-4 text-xs font-semibold text-muted hover:text-ink cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="min-h-9 rounded bg-primary px-5 text-xs font-bold text-charcoal hover:bg-primary-dark transition-colors disabled:opacity-50"
+                  className="min-h-9 rounded-full bg-primary px-6 text-xs font-bold text-charcoal hover:bg-primary-dark transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
                 >
                   {submitting ? "Saving..." : editingBanner ? "Save Changes" : "Create Banner"}
                 </button>

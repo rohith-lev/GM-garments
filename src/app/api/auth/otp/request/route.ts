@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { normalizeIdentifier } from "@/lib/auth/identifier";
+import { normalizeIndianPhone } from "@/lib/auth/identifier";
 import { requestOtp } from "@/lib/auth/otp";
 import { requestOtpSchema } from "@/lib/validation/auth";
 import { assertSameOrigin } from "@/lib/security/origin";
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
       return handleApiError(parsed.error);
     }
 
-    const recipient = normalizeIdentifier(parsed.data.identifier);
+    const recipient = normalizeIndianPhone(parsed.data.identifier);
     const result = await requestOtp(recipient, meta);
 
     return apiSuccess({
@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
       channel: recipient.channel,
       expiresAt: result.expiresAt.toISOString(),
       ...(result.devCode ? { devCode: result.devCode } : {}),
+      ...(result.deliveryWarning ? { deliveryWarning: result.deliveryWarning } : {}),
     });
   } catch (error) {
     return handleApiError(error);

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { evaluateCartPricing, type OfferRule, type ComboRule, type CouponRule } from "@/lib/pricing/calculator";
+import { assertSameOrigin } from "@/lib/security/origin";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
 
 export const runtime = "nodejs";
@@ -26,6 +27,7 @@ const evaluateRequestSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    assertSameOrigin(request);
     const body = await readJson(request);
     const parsed = evaluateRequestSchema.safeParse(body);
 
@@ -112,21 +114,25 @@ export async function POST(request: NextRequest) {
       })),
     }));
 
-    // Format coupon if found
-    const coupon: CouponRule | null = rawCoupon
-      ? {
-          id: rawCoupon.id,
-          code: rawCoupon.code,
-          discountType: rawCoupon.discountType === "FLAT" ? "FLAT" : "PERCENT",
-          valuePercent: rawCoupon.valuePercent,
-          valuePaise: rawCoupon.valuePaise,
-          maxDiscountPaise: rawCoupon.maxDiscountPaise,
-          minCartPaise: rawCoupon.minCartPaise,
-          startsAt: rawCoupon.startsAt,
-          endsAt: rawCoupon.endsAt,
-          isActive: rawCoupon.isActive,
-        }
-      : null;
+    // Format coupon if found and verify maximum usage limits
+    const isCouponExhausted =
+      rawCoupon && rawCoupon.maxUses != null && rawCoupon.usedCount >= rawCoupon.maxUses;
+
+    const coupon: CouponRule | null =
+      rawCoupon && !isCouponExhausted
+        ? {
+            id: rawCoupon.id,
+            code: rawCoupon.code,
+            discountType: rawCoupon.discountType === "FLAT" ? "FLAT" : "PERCENT",
+            valuePercent: rawCoupon.valuePercent,
+            valuePaise: rawCoupon.valuePaise,
+            maxDiscountPaise: rawCoupon.maxDiscountPaise,
+            minCartPaise: rawCoupon.minCartPaise,
+            startsAt: rawCoupon.startsAt,
+            endsAt: rawCoupon.endsAt,
+            isActive: rawCoupon.isActive,
+          }
+        : null;
 
     // Run pure pricing calculation
     const pricing = evaluateCartPricing({

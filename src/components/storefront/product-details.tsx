@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { useCart } from "@/components/cart/cart-context";
+import { useToast } from "@/components/ui/toast";
 import { formatPaise, discountPercent } from "@/lib/pricing/money";
 import { cn } from "@/lib/utils/cn";
 
@@ -54,13 +55,16 @@ export type ProductDetailData = {
     blurDataUrl: string | null;
     width: number;
     height: number;
+    variantId?: string | null;
+    colorName?: string | null;
   }[];
   variants: ProductDetailVariant[];
 };
 
 export function ProductDetails({ product }: { product: ProductDetailData }) {
   const router = useRouter();
-  const { addItem, setIsCartOpen } = useCart();
+  const { toast } = useToast();
+  const { addItem, startBuyNow, setIsCartOpen } = useCart();
 
   // Active state
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0);
@@ -82,11 +86,6 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
   const inStock = selectedVariant?.inStock ?? false;
   const stockQty = selectedVariant?.availableQuantity ?? 0;
 
-  // Unique sizes and colors across variants
-  const availableSizes = Array.from(
-    new Set(product.variants.map((v) => v.size).filter(Boolean)),
-  ) as string[];
-
   const availableColors = Array.from(
     new Map(
       product.variants
@@ -95,32 +94,49 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
     ).values(),
   );
 
+  // Show only sizes that belong to the currently selected color
+  const variantsForSelectedColor =
+    availableColors.length > 0 && selectedVariant?.colorName
+      ? product.variants.filter((v) => v.colorName === selectedVariant.colorName)
+      : product.variants;
+
+  const availableSizes = Array.from(
+    new Set(variantsForSelectedColor.map((v) => v.size).filter(Boolean)),
+  ) as string[];
+
   const handleSizeSelect = (size: string) => {
-    // Find variant with matching size and current color (if possible)
     const match =
-      product.variants.find(
-        (v) =>
-          v.size === size &&
-          (!selectedVariant?.colorName || v.colorName === selectedVariant.colorName),
-      ) || product.variants.find((v) => v.size === size);
+      variantsForSelectedColor.find((v) => v.size === size) ||
+      product.variants.find((v) => v.size === size);
     if (match) setSelectedVariantId(match.id);
   };
 
   const handleColorSelect = (colorName: string) => {
+    const colorVariants = product.variants.filter((v) => v.colorName === colorName);
     const match =
-      product.variants.find(
-        (v) =>
-          v.colorName === colorName &&
-          (!selectedVariant?.size || v.size === selectedVariant.size),
-      ) || product.variants.find((v) => v.colorName === colorName);
-    if (match) setSelectedVariantId(match.id);
+      colorVariants.find((v) => v.size === selectedVariant?.size && v.inStock) ||
+      colorVariants.find((v) => v.inStock) ||
+      colorVariants.find((v) => v.size === selectedVariant?.size) ||
+      colorVariants[0];
+    if (match) {
+      setSelectedVariantId(match.id);
+      setSelectedImageIndex(0);
+    }
   };
 
-  const handleAddToCart = () => {
-    if (!selectedVariant || !inStock) return;
-    const primaryImg = product.images[0]?.url || "/placeholder-product.svg";
+  const selectedColor = selectedVariant?.colorName ?? null;
+  const colorMatchedImages = selectedColor
+    ? product.images.filter(
+        (img) => img.colorName === selectedColor || img.variantId === selectedVariant?.id,
+      )
+    : [];
+  const displayedImages =
+    colorMatchedImages.length > 0 ? colorMatchedImages : product.images;
 
-    addItem({
+  const buildCartPayload = () => {
+    if (!selectedVariant || !inStock) return null;
+    const primaryImg = displayedImages[0]?.url || product.images[0]?.url || "/placeholder-product.svg";
+    return {
       id: selectedVariant.id,
       productId: product.id,
       name: product.name,
@@ -130,21 +146,35 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
       colorName: selectedVariant.colorName,
       pricePaise: selectedVariant.pricePaise,
       mrpPaise: selectedVariant.mrpPaise,
+      gstRate: product.gstRate,
       imageUrl: primaryImg,
       maxStock: selectedVariant.availableQuantity,
+    };
+  };
+
+  const handleAddToCart = () => {
+    const payload = buildCartPayload();
+    if (!payload) return;
+    addItem(payload);
+    toast({
+      title: "Added to bag",
+      description: `${product.name}${payload.size ? ` (${payload.size})` : ""}`,
+      variant: "success",
     });
   };
 
   const handleBuyNow = () => {
-    handleAddToCart();
+    const payload = buildCartPayload();
+    if (!payload) return;
+    startBuyNow(payload);
     setIsCartOpen(false);
-    router.push("/checkout");
+    router.push("/checkout?mode=buy-now");
   };
 
   const handleCheckPincode = (e: React.FormEvent) => {
     e.preventDefault();
     if (/^\d{6}$/.test(pincode.trim())) {
-      setDeliveryStatus(`Delivery by ${getEstimatedDate(3)} | Free Express Delivery`);
+      setDeliveryStatus(`Estimated delivery by ${getEstimatedDate(3)}`);
     } else {
       setDeliveryStatus("Please enter a valid 6-digit PIN code.");
     }
@@ -160,9 +190,12 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
     });
   }
 
+  const safeImageIndex =
+    selectedImageIndex < displayedImages.length ? selectedImageIndex : 0;
+
   const activeImage =
-    product.images[selectedImageIndex] ||
-    product.images[0] || {
+    displayedImages[safeImageIndex] ||
+    displayedImages[0] || {
       url: "/placeholder-product.svg",
       altText: product.name,
     };
@@ -171,18 +204,18 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       {/* LEFT: Product Image Gallery (5 cols) */}
       <div className="lg:col-span-5">
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sticky top-20">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:sticky sm:top-20">
           {/* Thumbnails */}
-          {product.images.length > 1 ? (
-            <div className="flex sm:flex-col gap-2 overflow-x-auto sm:overflow-y-auto sm:max-h-[500px] shrink-0 [scrollbar-width:none]">
-              {product.images.map((img, idx) => (
+          {displayedImages.length > 1 ? (
+            <div className="flex sm:flex-col gap-2 overflow-x-auto sm:overflow-y-auto sm:max-h-[500px] shrink-0 [scrollbar-width:none] py-0.5">
+              {displayedImages.map((img, idx) => (
                 <button
                   key={img.id}
                   type="button"
                   onClick={() => setSelectedImageIndex(idx)}
                   className={cn(
-                    "relative size-16 shrink-0 overflow-hidden rounded-control border-2 bg-surface transition-all",
-                    selectedImageIndex === idx
+                    "relative size-14 sm:size-16 shrink-0 overflow-hidden rounded-control border-2 bg-surface transition-all cursor-pointer",
+                    safeImageIndex === idx
                       ? "border-gold ring-1 ring-gold"
                       : "border-line hover:border-gold/50",
                   )}
@@ -201,13 +234,13 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
           ) : null}
 
           {/* Main Primary Image */}
-          <div className="relative aspect-[3/4] w-full flex-1 overflow-hidden rounded-card border border-line bg-surface">
+          <div className="relative aspect-square sm:aspect-[3/4] max-h-[360px] sm:max-h-none w-full flex-1 overflow-hidden rounded-card border border-line bg-surface">
             <Image
               src={activeImage.url}
               alt={activeImage.altText}
               fill
               priority
-              className="object-contain p-4 transition-transform duration-300 hover:scale-105"
+              className="object-contain p-3 sm:p-4 transition-transform duration-300 hover:scale-105"
               sizes="(max-width: 1024px) 100vw, 40vw"
             />
 
@@ -271,7 +304,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
             ) : null}
           </div>
           <p className="mt-1 text-[11px] text-muted">
-            Inclusive of all taxes &bull; GST rate: {product.gstRate}% &bull; HSN:{" "}
+            Excl. GST (+{product.gstRate}% GST added at checkout) &bull; HSN:{" "}
             {product.hsnCode || "61091000"}
           </p>
 
@@ -299,12 +332,6 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
               <span className="font-bold text-gold-dark">•</span>
               <span>
                 <strong>WELCOME100:</strong> Flat ₹100 off on first purchase above ₹999.
-              </span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="font-bold text-gold-dark">•</span>
-              <span>
-                <strong>Free Shipping:</strong> Automatic free express delivery for orders ₹999+.
               </span>
             </li>
             <li className="flex items-start gap-1.5">
@@ -485,12 +512,12 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
       </div>
 
       {/* Mobile Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-line bg-white p-2.5 shadow-2xl sm:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 backdrop-blur-md px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:hidden pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
           disabled={!inStock}
           onClick={handleAddToCart}
-          className="flex-1 rounded-full bg-gold py-3 text-xs font-bold text-charcoal mr-2 disabled:opacity-50 shadow-sm"
+          className="flex-1 rounded-full bg-gold py-3 text-xs font-black uppercase text-charcoal shadow-sm active:scale-95 transition-transform disabled:opacity-50 cursor-pointer"
         >
           ADD TO CART
         </button>
@@ -498,7 +525,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
           type="button"
           disabled={!inStock}
           onClick={handleBuyNow}
-          className="flex-1 rounded-full bg-[#17191F] py-3 text-xs font-bold text-white disabled:opacity-50 shadow-sm"
+          className="flex-1 rounded-full bg-[#17191F] py-3 text-xs font-black uppercase text-white shadow-sm active:scale-95 transition-transform disabled:opacity-50 cursor-pointer"
         >
           BUY NOW
         </button>

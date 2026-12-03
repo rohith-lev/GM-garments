@@ -1,23 +1,64 @@
 :root {
-  --ink: #17191f;
-  --charcoal: #17191f;
-  --midnight: #101116;
-  --white: #ffffff;
-  --page: #faf9f5;
-  --cream: #fff9ec;
-  --gold: #f5b900;
-  --gold-dark: #d49f00;
-  --gold-soft: #ffe59a;
-  --yellow: #f5b900;
-  --brand-yellow: #f5b900;
-  --yellow-light: #fff9ec;
-  --line: #eaeaea;
-  --muted: #6b6e77;
-  --success: #1e8e3e;
-  --success-text: #157a33;
-  --danger: #d93025;
+  /* =================================
+     GM GARMENTS - BRAND COLORS
+  ================================= */
 
-  --focus-ring: var(--gold);
+  --lime: #A8D92F;
+  --lime-dark: #83B51E;
+  --lime-soft: #E7F5BE;
+  --lime-light: #F5F9E9;
+
+  /* =================================
+     NEUTRALS & SURFACES
+  ================================= */
+
+  --midnight: #101116;
+  --ink: #141414;
+  --charcoal: #141414;
+  --muted: #777777;
+  --line: #E5E5E5;
+  --page: #F7F7F7;
+  --white: #FFFFFF;
+  --silver: #C9C9C9;
+
+  /* =================================
+     SEMANTIC STATUS COLORS
+  ================================= */
+
+  --success: #1E8E3E;
+  --success-text: #157A33;
+  --danger: #D93025;
+
+  /* =================================
+     PRIMARY THEME MAPPING
+  ================================= */
+
+  --primary: var(--lime);
+  --primary-hover: var(--lime-dark);
+  --primary-soft: var(--lime-light);
+
+  --background: var(--page);
+  --foreground: var(--ink);
+  --surface: var(--white);
+  --border: var(--line);
+
+  /* =================================
+     LEGACY ALIASES (MAPPED TO LIME)
+  ================================= */
+
+  --gold: var(--lime);
+  --gold-dark: var(--lime-dark);
+  --gold-soft: var(--lime-soft);
+  --cream: var(--lime-light);
+  --yellow: var(--lime);
+  --brand-yellow: var(--lime);
+  --yellow-light: var(--lime-light);
+
+  /* =================================
+     LAYOUT & MOTION TOKENS
+  ================================= */
+
+  --focus-ring: var(--lime);
   --radius-pill: 9999px;
   --radius-control: 8px;
   --radius-card: 12px;
@@ -37,5 +78,5 @@
 }
 
 .on-dark {
-  --focus-ring: var(--gold);
+  --focus-ring: var(--lime);
 }

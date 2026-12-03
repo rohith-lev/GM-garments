@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
@@ -68,6 +69,11 @@ export async function POST(request: NextRequest) {
       ipHash: actor.ipHash,
       userAgent: actor.userAgent,
     });
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/admin/banners");
+    } catch {}
 
     return apiSuccess({ banner }, 201);
   } catch (error) {

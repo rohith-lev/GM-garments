@@ -7,6 +7,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 
 import { cn } from "@/lib/utils/cn";
+import { resolveBannerImageUrl } from "@/lib/banners/banner-utils";
 
 export type HeroBannerData = {
   id: string;
@@ -16,36 +17,6 @@ export type HeroBannerData = {
   desktopImagePublicId?: string | null;
   mobileImagePublicId?: string | null;
 };
-
-function resolveBannerImageUrl(src?: string | null): string | null {
-  if (!src || typeof src !== "string") return null;
-  const trimmed = src.trim();
-  if (!trimmed) return null;
-
-  // Absolute URLs
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    return trimmed;
-  }
-
-  // Root-relative paths with extensions or known asset routes
-  if (trimmed.startsWith("/")) {
-    if (
-      trimmed.startsWith("/uploads/") ||
-      trimmed.startsWith("/brand/") ||
-      trimmed.startsWith("/api/images/") ||
-      /\.(png|jpe?g|webp|svg|gif|avif)$/i.test(trimmed)
-    ) {
-      return trimmed;
-    }
-  }
-
-  // Missing leading slash for uploads or brand
-  if (trimmed.startsWith("uploads/") || trimmed.startsWith("brand/")) {
-    return `/${trimmed}`;
-  }
-
-  return null;
-}
 
 export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
@@ -78,101 +49,117 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
 
   return (
     <div
-      className="relative group overflow-hidden bg-page py-3 md:py-5"
+      className="relative group overflow-hidden bg-page py-2 md:py-3.5"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
       <div className="container-page relative">
-        <div className="overflow-hidden rounded-2xl border border-line shadow-soft" ref={emblaRef}>
-          <div className="flex">
+        {/* Carousel Viewport locked to exact 3:1 aspect ratio on both mobile & desktop */}
+        <div
+          className="overflow-hidden rounded-2xl border border-line shadow-soft w-full aspect-[3/1] bg-[#0A0D14]"
+          ref={emblaRef}
+        >
+          <div className="flex h-full">
             {banners.map((banner, index) => {
               const bgGradients = [
-                "from-[#FFF9EC] via-[#FFFDF7] to-[#FFF5DC] border-[#FFE59A]/60",
-                "from-[#F4F9F4] via-[#FAFCFA] to-[#E8F5E9] border-emerald-200/60",
-                "from-[#F4F6FB] via-[#F8F9FD] to-[#EBF0FA] border-blue-200/60",
-                "from-[#FFF9EC] via-[#FFFBF2] to-[#FFECD1] border-amber-200/60",
+                "from-lime-light via-white to-lime-soft/50 border-lime-soft",
+                "from-page via-white to-silver/20 border-line",
+                "from-midnight via-[#181A22] to-[#23262E] border-white/10",
+                "from-lime-light via-white to-lime-soft/40 border-lime-soft",
               ];
               const gradientClass = bgGradients[index % bgGradients.length];
+
+              const desktopSrc = resolveBannerImageUrl(banner.desktopImagePublicId);
+              const mobileSrc = resolveBannerImageUrl(banner.mobileImagePublicId) || desktopSrc;
 
               return (
                 <div
                   key={banner.id}
-                  className="relative min-w-full flex-[0_0_100%] select-none"
+                  className="relative min-w-full flex-[0_0_100%] h-full select-none"
                 >
-                  {(() => {
-                    const validImageUrl = resolveBannerImageUrl(banner.desktopImagePublicId);
-                    if (validImageUrl) {
-                      return (
-                        <Link
-                          href={banner.linkUrl || "/products"}
-                          className="relative block w-full aspect-[16/7] sm:aspect-[16/6] md:aspect-[16/5.2] min-h-[240px] sm:min-h-[290px] md:min-h-[360px] overflow-hidden group cursor-pointer bg-[#0A0D14]"
-                        >
+                  <Link
+                    href={banner.linkUrl || "/products"}
+                    className="relative block w-full h-full overflow-hidden group cursor-pointer bg-[#0A0D14]"
+                  >
+                    {/* Responsive Picture/Image Layer */}
+                    {mobileSrc && mobileSrc !== desktopSrc ? (
+                      <>
+                        <div className="relative block sm:hidden size-full">
                           <Image
-                            src={validImageUrl}
+                            src={mobileSrc}
                             alt={banner.altText || banner.title}
                             fill
                             priority={index === 0}
-                            className="object-cover group-hover:scale-[1.015] transition-transform duration-500"
-                            sizes="(max-width: 768px) 100vw, 1280px"
+                            loading={index === 0 ? "eager" : "lazy"}
+                            className="object-cover group-hover:scale-[1.01] transition-transform duration-500"
+                            sizes="100vw"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-6">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-black text-[#101116] shadow-md">
-                              <span>Explore Offer &amp; Details</span>
-                              <ArrowRight className="size-3.5" />
-                            </span>
-                          </div>
-                        </Link>
-                      );
-                    }
-
-                    return (
-                      <div
-                        className={cn(
-                          "relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-gradient-to-r p-6 sm:min-h-[280px] md:min-h-[340px] md:p-12",
-                          gradientClass,
-                        )}
-                      >
-                        {/* Background decorative golden curves & rings from mockup */}
-                        <div className="pointer-events-none absolute -right-20 -bottom-20 size-96 rounded-full border-[32px] border-amber-200/40 opacity-70" />
-                        <div className="pointer-events-none absolute right-16 -top-16 size-72 rounded-full border-[20px] border-amber-100/50 opacity-80" />
-                        <div className="pointer-events-none absolute right-1/3 bottom-0 size-64 rounded-full bg-gradient-to-tr from-gold/15 to-transparent blur-2xl" />
-                        <div className="pointer-events-none absolute -left-12 -top-12 size-48 rounded-full bg-gold-soft/20 blur-xl" />
-
-                        <div className="relative z-10 max-w-xl">
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3 py-1 text-[11px] font-bold text-charcoal uppercase tracking-wider shadow-xs">
-                            ★ Special GM Feature
-                          </span>
-                          <h2 className="mt-3 text-2xl font-black tracking-tight text-charcoal sm:text-3xl md:text-4xl md:leading-tight">
-                            {banner.title}
-                          </h2>
-                          <p className="mt-2 text-xs text-muted sm:text-sm max-w-md line-clamp-2">
-                            {banner.altText}
-                          </p>
                         </div>
-
-                        <div className="relative z-10 mt-6">
-                          <Link
-                            href={banner.linkUrl || "/products"}
-                            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-gold px-6 text-xs font-bold text-charcoal shadow-sm transition-all hover:bg-gold-dark hover:shadow-md sm:min-h-11 sm:text-sm"
-                          >
-                            <span>Explore Collection</span>
-                            <ArrowRight className="size-4" />
-                          </Link>
+                        <div className="relative hidden sm:block size-full">
+                          <Image
+                            src={desktopSrc || mobileSrc}
+                            alt={banner.altText || banner.title}
+                            fill
+                            priority={index === 0}
+                            loading={index === 0 ? "eager" : "lazy"}
+                            className="object-cover group-hover:scale-[1.01] transition-transform duration-500"
+                            sizes="(max-width: 1280px) 100vw, 1280px"
+                          />
                         </div>
+                      </>
+                    ) : (
+                      <Image
+                        src={desktopSrc || mobileSrc}
+                        alt={banner.altText || banner.title}
+                        fill
+                        priority={index === 0}
+                        loading={index === 0 ? "eager" : "lazy"}
+                        className="object-cover group-hover:scale-[1.01] transition-transform duration-500"
+                        sizes="(max-width: 768px) 100vw, 1280px"
+                      />
+                    )}
+
+                    {/* Non-intrusive Overlay: Keeps the graphic artwork completely clear */}
+                    <div className="absolute inset-0 flex flex-col justify-between pointer-events-none text-white">
+                      {/* Top Feature Tag: Top-right so it never covers left-side banner headlines/logos */}
+                      <div className="flex justify-end p-3 sm:p-5 md:p-6">
+                        <span className="hidden sm:inline-flex rounded-full bg-black/60 backdrop-blur-xs border border-lime/40 px-3 py-1 text-[10px] md:text-[11px] font-bold text-lime uppercase tracking-wider shadow-xs">
+                          ★ Special Feature
+                        </span>
                       </div>
-                    );
-                  })()}
+
+                      {/* Bottom Title & CTA Bar: Subtle gradient restricted ONLY to bottom 40% with generous corner padding */}
+                      <div className="mt-auto w-full pt-8 pb-3 sm:pb-4 md:pb-5 px-3.5 sm:px-5 md:px-6 bg-gradient-to-t from-black/90 via-black/45 to-transparent flex flex-row items-end justify-between gap-2.5 sm:gap-4">
+                        <div className="max-w-xl pl-0.5">
+                          <h3 className="text-[11px] sm:text-base md:text-xl lg:text-2xl font-black text-white tracking-tight drop-shadow-md line-clamp-1">
+                            {banner.title}
+                          </h3>
+                          {banner.altText && banner.altText !== banner.title && (
+                            <p className="hidden md:block text-xs text-white/80 line-clamp-1 mt-0.5">
+                              {banner.altText}
+                            </p>
+                          )}
+                        </div>
+
+                        <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-gold px-2.5 py-1 sm:px-4 sm:py-1.5 text-[10px] sm:text-xs font-black text-[#101116] shadow-md shrink-0 hover:bg-gold-dark transition-colors pointer-events-auto mr-0.5 mb-0.5">
+                          <span className="hidden xs:inline">Explore Collection</span>
+                          <span className="xs:hidden">Shop</span>
+                          <ArrowRight className="size-2.5 sm:size-3" />
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* Prev / Next Buttons (Circular with shadow) */}
+        {/* Prev / Next Buttons: Hidden on mobile (swipeable by touch), clean on desktop */}
         <button
           type="button"
           onClick={() => emblaApi?.scrollPrev()}
-          className="absolute left-2 md:left-6 top-1/2 -translate-y-1/2 grid size-10 place-items-center rounded-full border border-line bg-white/95 text-charcoal shadow-md backdrop-blur-sm transition-all hover:bg-cream hover:scale-105"
+          className="hidden md:grid absolute left-4 md:left-6 top-1/2 -translate-y-1/2 size-10 place-items-center rounded-full border border-line bg-white/95 text-charcoal shadow-md backdrop-blur-sm transition-all hover:bg-cream hover:scale-105 cursor-pointer z-10"
           aria-label="Previous banner"
         >
           <ChevronLeft className="size-5" />
@@ -180,22 +167,22 @@ export function HeroCarousel({ banners }: { banners: HeroBannerData[] }) {
         <button
           type="button"
           onClick={() => emblaApi?.scrollNext()}
-          className="absolute right-2 md:right-6 top-1/2 -translate-y-1/2 grid size-10 place-items-center rounded-full border border-line bg-white/95 text-charcoal shadow-md backdrop-blur-sm transition-all hover:bg-cream hover:scale-105"
+          className="hidden md:grid absolute right-4 md:right-6 top-1/2 -translate-y-1/2 size-10 place-items-center rounded-full border border-line bg-white/95 text-charcoal shadow-md backdrop-blur-sm transition-all hover:bg-cream hover:scale-105 cursor-pointer z-10"
           aria-label="Next banner"
         >
           <ChevronRight className="size-5" />
         </button>
 
-        {/* Indicators */}
-        <div className="mt-3 flex justify-center gap-1.5">
+        {/* Carousel Indicators directly below banner */}
+        <div className="mt-2 sm:mt-3 flex justify-center gap-1.5">
           {banners.map((_, i) => (
             <button
               key={i}
               type="button"
               onClick={() => emblaApi?.scrollTo(i)}
               className={cn(
-                "h-2 rounded-full transition-all duration-300",
-                selectedIndex === i ? "w-6 bg-gold" : "w-2 bg-charcoal/20 hover:bg-charcoal/40",
+                "h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer",
+                selectedIndex === i ? "w-5 sm:w-6 bg-gold" : "w-1.5 sm:w-2 bg-charcoal/20 hover:bg-charcoal/40",
               )}
               aria-label={`Go to slide ${i + 1}`}
             />
