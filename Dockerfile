@@ -46,6 +46,7 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/src/lib/catalog/category-circles-data.ts ./src/lib/catalog/category-circles-data.ts
 
 RUN npm install -g prisma@6.19.3 tsx
 
