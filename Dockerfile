@@ -20,6 +20,13 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
+# Build-time defaults so Next.js page data collection succeeds (overridden at runtime by .env.production)
+ARG NEXT_PUBLIC_APP_URL=https://gmgarments.com
+ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
+ENV AUTH_SECRET="build-time-placeholder-secret-at-least-32-chars"
+ENV OTP_SECRET="build-time-placeholder-otp-secret-at-least-32-chars"
+
 RUN npx prisma generate
 RUN pnpm build
 
