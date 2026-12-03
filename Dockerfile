@@ -47,6 +47,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 
+RUN npm install -g prisma@6.19.3 tsx
+
 RUN mkdir -p /app/public/uploads/banners && chown -R nextjs:nodejs /app/public/uploads
 
 USER nextjs
