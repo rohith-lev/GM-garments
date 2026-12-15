@@ -24,7 +24,13 @@ export function imageUrl(
   if (publicId.startsWith("/api/")) return publicId;
   if (publicId.startsWith("db:")) return `/api/images/${publicId.slice(3)}`;
   if (publicId.startsWith("local:")) return publicId.slice("local:".length);
-  if (publicId.startsWith("data:")) return publicId;
+  if (publicId.startsWith("data:")) {
+    return /^data:image\/(jpeg|jpg|png|webp|avif);base64,/i.test(publicId)
+      ? publicId
+      : options.alt
+        ? PLACEHOLDER_ALT
+        : PLACEHOLDER;
+  }
   if (publicId.startsWith("http://") || publicId.startsWith("https://")) return publicId;
   if (publicId.startsWith("img_")) return `/api/images/${publicId}`;
 

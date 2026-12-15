@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { formatPaise } from "@/lib/pricing/money";
+import { buildCsvDocument } from "@/lib/utils/csv";
 import { useToast } from "@/components/ui/toast";
 
 type CustomerRow = {
@@ -117,17 +118,17 @@ export function CustomersClientManager() {
     ];
     const rows = customers.map((c) => [
       c.id,
-      `"${c.name.replace(/"/g, '""')}"`,
+      c.name,
       c.phone || "",
       c.email || "",
-      `"${(c.primaryLocation || "").replace(/"/g, '""')}"`,
+      c.primaryLocation || "",
       c.orderCount,
       (c.totalSpentPaise / 100).toFixed(2),
       c.isActive ? "Active" : "Inactive",
       new Date(c.createdAt).toLocaleDateString("en-IN"),
     ]);
 
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = buildCsvDocument(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -136,6 +137,7 @@ export function CustomersClientManager() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
   return (

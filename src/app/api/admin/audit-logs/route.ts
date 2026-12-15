@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdminActor } from "@/lib/admin/actor";
 import { apiSuccess, handleApiError } from "@/lib/utils/api";
+import { parsePagination } from "@/lib/utils/pagination";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,8 +11,7 @@ export async function GET(request: NextRequest) {
   try {
     await requireAdminActor(request, "audit.view");
     const { searchParams } = request.nextUrl;
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const perPage = Math.min(100, Math.max(1, parseInt(searchParams.get("perPage") || "25", 10)));
+    const { page, perPage, skip } = parsePagination(searchParams, { defaultPerPage: 25 });
     const entityType = searchParams.get("entityType");
     const entityId = searchParams.get("entityId");
     const action = searchParams.get("action");

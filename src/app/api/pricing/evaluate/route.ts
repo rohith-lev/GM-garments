@@ -1,9 +1,13 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { evaluateCartPricing, type OfferRule, type ComboRule, type CouponRule } from "@/lib/pricing/calculator";
+import { getCustomerSession } from "@/lib/auth/session";
+import { evaluateServerCartPricing, type DbCartItemInput } from "@/lib/pricing/server-pricing";
 import { assertSameOrigin } from "@/lib/security/origin";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { requestMeta } from "@/lib/security/request-meta";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
+import { AppError } from "@/lib/utils/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,137 +17,86 @@ const evaluateRequestSchema = z.object({
     z.object({
       id: z.string().trim().min(1),
       productId: z.string().trim().min(1),
-      variantId: z.string().trim().min(1),
-      categoryId: z.string().trim().min(1),
-      brandId: z.string().trim().nullish(),
-      tags: z.array(z.string().trim()).default([]),
-      unitPricePaise: z.coerce.number().int().min(0),
-      unitMrpPaise: z.coerce.number().int().min(0),
-      quantity: z.coerce.number().int().min(1),
+      variantId: z.string().trim().min(1).optional(),
+      quantity: z.coerce.number().int().min(1).max(99),
     }),
-  ),
+  ).max(50, "Maximum 50 line items per pricing request"),
   couponCode: z.string().trim().nullish(),
 });
 
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
+    const meta = requestMeta(request);
+    await consumeRateLimit({
+      key: `pricing:eval:${meta.rateLimitKey}`,
+      limit: 60,
+      windowSeconds: 60,
+    });
     const body = await readJson(request);
     const parsed = evaluateRequestSchema.safeParse(body);
 
     if (!parsed.success) return handleApiError(parsed.error);
 
-    const now = new Date();
+    if (parsed.data.items.length === 0) {
+      const { pricing, couponError } = await evaluateServerCartPricing({
+        items: [],
+        couponCode: parsed.data.couponCode,
+      });
+      return apiSuccess({ pricing, couponError });
+    }
 
-    // 1. Fetch all currently active offers
-    const [rawOffers, rawCombos, rawCoupon] = await Promise.all([
-      prisma.offer.findMany({
-        where: {
-          isActive: true,
-          startsAt: { lte: now },
-          OR: [{ endsAt: null }, { endsAt: { gte: now } }],
+    const variantIds = parsed.data.items.map((i) => i.variantId || i.id);
+    const dbVariants = await prisma.productVariant.findMany({
+      where: {
+        id: { in: variantIds },
+        isActive: true,
+        isDeleted: false,
+        product: { status: "PUBLISHED", isDeleted: false },
+      },
+      include: {
+        product: {
+          select: {
+            id: true,
+            categoryId: true,
+            brandId: true,
+            tags: { select: { tag: { select: { slug: true } } } },
+          },
         },
-        include: {
-          categories: { select: { categoryId: true } },
-          brands: { select: { brandId: true } },
-          tags: { select: { tag: { select: { slug: true } } } },
-          products: { select: { productId: true } },
-        },
-        orderBy: { priority: "desc" },
-      }),
-      prisma.comboOffer.findMany({
-        where: {
-          isActive: true,
-          startsAt: { lte: now },
-          OR: [{ endsAt: null }, { endsAt: { gte: now } }],
-        },
-        include: {
-          items: true,
-        },
-        orderBy: { priority: "desc" },
-      }),
-      parsed.data.couponCode
-        ? prisma.coupon.findFirst({
-            where: {
-              code: parsed.data.couponCode.toUpperCase(),
-              isActive: true,
-              startsAt: { lte: now },
-              OR: [{ endsAt: null }, { endsAt: { gte: now } }],
-            },
-          })
-        : null,
-    ]);
-
-    // Format active offers into pure OfferRules
-    const activeOffers: OfferRule[] = rawOffers.map((o) => ({
-      id: o.id,
-      title: o.title,
-      type: o.type,
-      valuePercent: o.valuePercent,
-      valuePaise: o.valuePaise,
-      maxDiscountPaise: o.maxDiscountPaise,
-      minCartPaise: o.minCartPaise,
-      buyQuantity: o.buyQuantity,
-      getQuantity: o.getQuantity,
-      getPercentOff: o.getPercentOff,
-      priority: o.priority,
-      stackableWithCoupons: o.stackable,
-      appliesToAll: o.appliesToAll,
-      categoryIds: o.categories.map((c) => c.categoryId),
-      brandIds: o.brands.map((b) => b.brandId),
-      tagSlugs: o.tags.map((t) => t.tag.slug),
-      productIds: o.products.map((p) => p.productId),
-      startsAt: o.startsAt,
-      endsAt: o.endsAt,
-      isActive: o.isActive,
-    }));
-
-    // Format active combos
-    const activeCombos: ComboRule[] = rawCombos.map((c) => ({
-      id: c.id,
-      title: c.title,
-      comboPricePaise: c.comboPricePaise,
-      discountPercent: c.discountPercent,
-      startsAt: c.startsAt,
-      endsAt: c.endsAt,
-      isActive: c.isActive,
-      items: c.items.map((i) => ({
-        productId: i.productId,
-        variantId: i.variantId,
-        quantity: i.quantity,
-      })),
-    }));
-
-    // Format coupon if found and verify maximum usage limits
-    const isCouponExhausted =
-      rawCoupon && rawCoupon.maxUses != null && rawCoupon.usedCount >= rawCoupon.maxUses;
-
-    const coupon: CouponRule | null =
-      rawCoupon && !isCouponExhausted
-        ? {
-            id: rawCoupon.id,
-            code: rawCoupon.code,
-            discountType: rawCoupon.discountType === "FLAT" ? "FLAT" : "PERCENT",
-            valuePercent: rawCoupon.valuePercent,
-            valuePaise: rawCoupon.valuePaise,
-            maxDiscountPaise: rawCoupon.maxDiscountPaise,
-            minCartPaise: rawCoupon.minCartPaise,
-            startsAt: rawCoupon.startsAt,
-            endsAt: rawCoupon.endsAt,
-            isActive: rawCoupon.isActive,
-          }
-        : null;
-
-    // Run pure pricing calculation
-    const pricing = evaluateCartPricing({
-      items: parsed.data.items,
-      activeOffers,
-      activeCombos,
-      coupon,
-      now,
+      },
     });
 
-    return apiSuccess({ pricing });
+    const variantMap = new Map(dbVariants.map((v) => [v.id, v]));
+    const dbItems: DbCartItemInput[] = [];
+
+    for (const item of parsed.data.items) {
+      const variantId = item.variantId || item.id;
+      const dbVariant = variantMap.get(variantId);
+      if (!dbVariant || dbVariant.productId !== item.productId) {
+        throw new AppError(422, "PRODUCT_UNAVAILABLE", "One or more cart items are no longer available.");
+      }
+
+      dbItems.push({
+        id: item.id,
+        productId: dbVariant.productId,
+        variantId: dbVariant.id,
+        categoryId: dbVariant.product.categoryId,
+        brandId: dbVariant.product.brandId,
+        tags: dbVariant.product.tags.map((t) => t.tag.slug),
+        unitPricePaise: dbVariant.pricePaise,
+        unitMrpPaise: dbVariant.mrpPaise,
+        quantity: item.quantity,
+      });
+    }
+
+    const session = await getCustomerSession();
+    const { pricing, couponError } = await evaluateServerCartPricing({
+      items: dbItems,
+      couponCode: parsed.data.couponCode,
+      userId: session?.user?.id ?? null,
+    });
+
+    return apiSuccess({ pricing, couponError });
   } catch (error) {
     return handleApiError(error);
   }

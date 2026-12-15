@@ -135,7 +135,6 @@ export default async function AccountPage() {
         OR: [
           { userId: user.id },
           ...(user.phone ? [{ phone: user.phone }, { phone: user.phone.replace("+91", "") }] : []),
-          ...(user.email ? [{ email: user.email }] : []),
         ],
       },
       include: {
@@ -152,7 +151,7 @@ export default async function AccountPage() {
 
   const primaryAddress = addresses[0];
   const totalSpentPaise = orders
-    .filter((o) => o.status !== "CANCELLED" && o.status !== "PAYMENT_FAILED")
+    .filter((o) => !["CANCELLED", "PAYMENT_FAILED", "REFUNDED", "EXPIRED", "PENDING_PAYMENT"].includes(o.status))
     .reduce((sum, o) => sum + o.totalPaise, 0);
 
   return (
@@ -331,8 +330,8 @@ export default async function AccountPage() {
             <div className="rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] p-3 text-center">
               <p className="text-2xl font-black text-emerald-700 tabular-nums">
                 {
-                  orders.filter(
-                    (o) => o.status === "PAID" || o.status === "DELIVERED" || o.status === "SHIPPED"
+                  orders.filter((o) =>
+                    ["PAID", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(o.status),
                   ).length
                 }
               </p>
@@ -344,7 +343,7 @@ export default async function AccountPage() {
 
           {orders.length > 0 ? (
             <p className="mt-3 text-[11px] text-[#6B7280] text-center">
-              Free Express shipping on all orders directly from Tirupur textile hub.
+              Free Express shipping on orders ₹999+ directly from Tirupur textile hub.
             </p>
           ) : null}
         </section>
@@ -513,10 +512,26 @@ export default async function AccountPage() {
                       <CreditCard className="size-3.5 text-lime-dark shrink-0 mt-0.5" />
                       <div>
                         <span className="font-bold text-[#111827]">Payment: </span>
-                        <span className={order.status === "PAID" || order.status === "DELIVERED" ? "text-emerald-700 font-bold" : "text-amber-700 font-bold"}>
-                          {order.status === "PAID" || order.status === "DELIVERED" || order.status === "SHIPPED"
-                            ? "✓ Verified via Razorpay (Online)"
-                            : "Payment Pending"}
+                        <span
+                          className={
+                            ["PAID", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(order.status)
+                              ? "text-emerald-700 font-bold"
+                              : ["CANCELLED", "PAYMENT_FAILED", "EXPIRED"].includes(order.status)
+                                ? "text-red-700 font-bold"
+                                : "text-amber-700 font-bold"
+                          }
+                        >
+                          {["PAID", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(order.status)
+                            ? "✓ Verified"
+                            : order.status === "REFUNDED"
+                              ? "Refunded"
+                              : order.status === "CANCELLED"
+                                ? "Cancelled"
+                                : order.status === "PAYMENT_FAILED"
+                                  ? "Payment Failed"
+                                  : order.status === "EXPIRED"
+                                    ? "Expired"
+                                    : "Payment Pending"}
                         </span>
                       </div>
                     </div>

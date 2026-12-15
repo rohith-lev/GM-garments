@@ -37,10 +37,12 @@ export async function GET(request: NextRequest, { params }: Params) {
         addresses: {
           where: { deletedAt: null },
           orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+          take: 50,
         },
         orders: {
           where: { status: { not: "PENDING_PAYMENT" } },
           orderBy: { createdAt: "desc" },
+          take: 100,
           include: {
             items: {
               select: {
@@ -122,7 +124,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     assertSameOrigin(request);
-    const actor = await requireAdminActor(request, "customers.view");
+    const actor = await requireAdminActor(request, "customers.manage");
     const { id } = await params;
     const body = await readJson(request);
     const parsed = patchCustomerSchema.safeParse(body);

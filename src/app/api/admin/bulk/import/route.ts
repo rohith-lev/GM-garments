@@ -1,12 +1,17 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { apiSuccess, handleApiError } from "@/lib/utils/api";
+import { AppError } from "@/lib/utils/errors";
 import { writeAuditLog } from "@/lib/admin/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_CSV_BYTES = 2 * 1024 * 1024; // 2 MB cap before decoding
+const MAX_CSV_LINES = 502;
 
 function parseCsvLine(line: string): string[] {
   const result: string[] = [];
@@ -36,7 +41,12 @@ function parseCsvLine(line: string): string[] {
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
-    const actor = await requireAdminActor(request, "catalog.manage");
+    const actor = await requireAdminActor(request, "imports.manage");
+
+    const declaredLength = Number(request.headers.get("content-length") || "0");
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_CSV_BYTES + 64 * 1024) {
+      throw new AppError(413, "CSV_TOO_LARGE", "CSV payload exceeds the 2MB maximum size limit.");
+    }
 
     let csvText = "";
     const contentType = request.headers.get("content-type") || "";
@@ -44,22 +54,31 @@ export async function POST(request: NextRequest) {
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       const file = formData.get("file") as File | null;
-      if (!file) {
-        return new Response(JSON.stringify({ ok: false, error: "No CSV file provided" }), {
-          status: 400,
-        });
+      if (!file || typeof file === "string") {
+        throw new AppError(400, "MISSING_FILE", "No CSV file provided.");
+      }
+      if (file.size > MAX_CSV_BYTES) {
+        throw new AppError(413, "CSV_TOO_LARGE", "CSV file exceeds the 2MB maximum size limit.");
       }
       csvText = await file.text();
     } else {
       csvText = await request.text();
     }
 
+    if (Buffer.byteLength(csvText, "utf8") > MAX_CSV_BYTES) {
+      throw new AppError(413, "CSV_TOO_LARGE", "CSV payload exceeds the 2MB maximum size limit.");
+    }
+
     const lines = csvText.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    if (lines.length < 2) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "CSV file is empty or missing data rows" }),
-        { status: 422 },
+    if (lines.length > MAX_CSV_LINES) {
+      throw new AppError(
+        422,
+        "TOO_MANY_ROWS",
+        "Maximum 500 products allowed per CSV import batch to ensure server stability.",
       );
+    }
+    if (lines.length < 2) {
+      throw new AppError(422, "EMPTY_CSV", "CSV file is empty or missing data rows.");
     }
 
     const headers = parseCsvLine(lines[0]!).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
@@ -232,8 +251,14 @@ export async function POST(request: NextRequest) {
         });
 
         importedCount++;
-      } catch (err: any) {
-        errors.push({ row: rowNum, error: err.message || "Failed to insert product" });
+      } catch (err: unknown) {
+        const message =
+          err instanceof AppError
+            ? err.message
+            : err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"
+              ? "Duplicate product SKU or slug"
+              : "Failed to import row due to validation or constraint error";
+        errors.push({ row: rowNum, error: message });
       }
     }
 

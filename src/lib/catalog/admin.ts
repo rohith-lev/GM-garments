@@ -421,6 +421,7 @@ export async function createProduct(input: ProductInput, actor: Actor) {
         data: {
           productId: created.id,
           sku,
+          barcode: variant.barcode ?? null,
           size: variant.size ?? null,
           sizeOrder: variant.sizeOrder,
           colorName: variant.colorName ?? null,
@@ -430,6 +431,8 @@ export async function createProduct(input: ProductInput, actor: Actor) {
           isActive: variant.isActive,
           position: variant.position || index,
           weightGrams: variant.weightGrams ?? null,
+          rackLocation: variant.rackLocation ?? null,
+          sectionId: variant.sectionId ?? null,
         },
       });
 
@@ -637,6 +640,7 @@ export async function createVariant(productId: string, input: VariantInput, acto
       data: {
         productId,
         sku,
+        barcode: input.barcode ?? null,
         size: input.size ?? null,
         sizeOrder: input.sizeOrder,
         colorName: input.colorName ?? null,
@@ -646,6 +650,8 @@ export async function createVariant(productId: string, input: VariantInput, acto
         isActive: input.isActive,
         position: input.position,
         weightGrams: input.weightGrams ?? null,
+        rackLocation: input.rackLocation ?? null,
+        sectionId: input.sectionId ?? null,
       },
     });
 
@@ -707,6 +713,7 @@ export async function updateVariant(id: string, input: VariantPatch, actor: Acto
       where: { id },
       data: {
         ...(input.sku !== undefined ? { sku: input.sku } : {}),
+        ...(input.barcode !== undefined ? { barcode: input.barcode } : {}),
         ...(input.size !== undefined ? { size: input.size } : {}),
         ...(input.sizeOrder !== undefined ? { sizeOrder: input.sizeOrder } : {}),
         ...(input.colorName !== undefined ? { colorName: input.colorName } : {}),
@@ -716,6 +723,8 @@ export async function updateVariant(id: string, input: VariantPatch, actor: Acto
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.position !== undefined ? { position: input.position } : {}),
         ...(input.weightGrams !== undefined ? { weightGrams: input.weightGrams } : {}),
+        ...(input.rackLocation !== undefined ? { rackLocation: input.rackLocation } : {}),
+        ...(input.sectionId !== undefined ? { sectionId: input.sectionId } : {}),
       },
     });
 
@@ -806,30 +815,60 @@ export async function adjustInventory(
   input: InventoryInput,
   actor: Actor,
 ) {
-  const variant = await prisma.productVariant.findUnique({
-    where: { id: variantId },
-    select: { id: true, sku: true, productId: true, inventory: true },
-  });
-
-  if (!variant) throw new NotFoundError("Variant not found.");
-
-  const current = variant.inventory?.onHand ?? 0;
-  const nextOnHand =
-    input.mode === "SET" ? input.quantity : Math.max(0, current + input.quantity);
-  const delta = nextOnHand - current;
-
-  if (delta === 0) {
-    return { onHand: nextOnHand, reserved: variant.inventory?.reserved ?? 0 };
+  if (input.mode === "SET" && input.quantity < 0) {
+    throw new AppError(400, "INVALID_STOCK_QUANTITY", "Stock quantity cannot be negative.");
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    const variant = await tx.productVariant.findFirst({
+      where: { id: variantId, isDeleted: false, product: { isDeleted: false } },
+      select: { id: true, sku: true, productId: true, inventory: true },
+    });
+
+    if (!variant) throw new NotFoundError("Variant not found.");
+
+    const lockedRows = await tx.$queryRaw<
+      Array<{ onHand: number; reserved: number; lowStockThreshold: number }>
+    >`
+      SELECT "onHand", "reserved", "lowStockThreshold"
+      FROM "Inventory"
+      WHERE "variantId" = ${variantId}
+      FOR UPDATE
+    `;
+
+    const current = lockedRows[0]?.onHand ?? variant.inventory?.onHand ?? 0;
+    const reserved = lockedRows[0]?.reserved ?? variant.inventory?.reserved ?? 0;
+    const lowStockThreshold =
+      lockedRows[0]?.lowStockThreshold ?? variant.inventory?.lowStockThreshold ?? 5;
+
+    const nextOnHand =
+      input.mode === "SET" ? input.quantity : Math.max(0, current + input.quantity);
+
+    if (nextOnHand < reserved) {
+      throw new AppError(
+        409,
+        "BELOW_RESERVED_STOCK",
+        `Cannot reduce stock to ${nextOnHand} because ${reserved} unit(s) are reserved by active orders.`,
+      );
+    }
+
+    const delta = nextOnHand - current;
+    if (delta === 0) {
+      return {
+        inventory: { onHand: nextOnHand, reserved, id: variant.inventory?.id ?? null },
+        current,
+        nextOnHand,
+        delta,
+      };
+    }
+
     const inventory = await tx.inventory.upsert({
       where: { variantId },
       update: { onHand: nextOnHand },
       create: {
         variantId,
         onHand: nextOnHand,
-        lowStockThreshold: variant.inventory?.lowStockThreshold ?? 5,
+        lowStockThreshold,
       },
     });
 
@@ -846,18 +885,20 @@ export async function adjustInventory(
     });
 
     await recalculateProductMetrics(variant.productId, tx);
-    return inventory;
+    return { inventory, current, nextOnHand, delta };
   });
 
-  await audit(actor, {
-    action: "catalog.inventory.adjusted",
-    entityType: "Inventory",
-    entityId: result.id,
-    before: { onHand: current },
-    after: { onHand: nextOnHand },
-  });
+  if (result.delta !== 0 && result.inventory.id) {
+    await audit(actor, {
+      action: "catalog.inventory.adjusted",
+      entityType: "Inventory",
+      entityId: result.inventory.id,
+      before: { onHand: result.current },
+      after: { onHand: result.nextOnHand },
+    });
+  }
 
-  return { onHand: result.onHand, reserved: result.reserved };
+  return { onHand: result.inventory.onHand, reserved: result.inventory.reserved };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1165,6 +1206,7 @@ export async function getAdminProduct(id: string) {
     variants: product.variants.map((variant) => ({
       id: variant.id,
       sku: variant.sku,
+      barcode: variant.barcode,
       size: variant.size,
       sizeOrder: variant.sizeOrder,
       colorName: variant.colorName,
@@ -1174,6 +1216,8 @@ export async function getAdminProduct(id: string) {
       isActive: variant.isActive,
       position: variant.position,
       weightGrams: variant.weightGrams,
+      rackLocation: variant.rackLocation,
+      sectionId: variant.sectionId,
       onHand: variant.inventory?.onHand ?? 0,
       reserved: variant.inventory?.reserved ?? 0,
       lowStockThreshold: variant.inventory?.lowStockThreshold ?? 5,

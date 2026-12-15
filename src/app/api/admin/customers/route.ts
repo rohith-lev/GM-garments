@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireAdminActor } from "@/lib/admin/actor";
 import { apiSuccess, handleApiError } from "@/lib/utils/api";
+import { parsePagination } from "@/lib/utils/pagination";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,8 +16,7 @@ export async function GET(request: NextRequest) {
     const q = searchParams.get("q")?.trim() || "";
     const status = searchParams.get("status") || "all";
     const sort = searchParams.get("sort") || "newest";
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const perPage = Math.min(100, Math.max(1, Number(searchParams.get("perPage")) || 25));
+    const { page, perPage, skip } = parsePagination(searchParams, { defaultPerPage: 25 });
 
     const where: Prisma.UserWhereInput = {
       role: "CUSTOMER",
@@ -44,43 +44,70 @@ export async function GET(request: NextRequest) {
         : {}),
     };
 
-    const rawCustomers = await prisma.user.findMany({
-      where,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        isActive: true,
-        emailVerifiedAt: true,
-        phoneVerifiedAt: true,
-        createdAt: true,
-        addresses: {
-          where: { deletedAt: null },
-          orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-          select: {
-            id: true,
-            fullName: true,
-            city: true,
-            state: true,
-            pinCode: true,
-            isDefault: true,
+    const useDbSort = sort === "newest" || sort === "name-asc";
+    const dbOrderBy: Prisma.UserOrderByWithRelationInput =
+      sort === "name-asc" ? { name: "asc" } : { createdAt: "desc" };
+
+    const [
+      totalCount,
+      activeCount,
+      withOrdersCount,
+      revenueAgg,
+      rawCustomers,
+    ] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.count({ where: { ...where, isActive: true } }),
+      prisma.user.count({
+        where: { ...where, orders: { some: { status: { not: "PENDING_PAYMENT" } } } },
+      }),
+      prisma.order.aggregate({
+        where: {
+          user: where,
+          status: { notIn: ["PENDING_PAYMENT", "CANCELLED"] },
+        },
+        _sum: { totalPaise: true },
+      }),
+      prisma.user.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          isActive: true,
+          emailVerifiedAt: true,
+          phoneVerifiedAt: true,
+          createdAt: true,
+          addresses: {
+            where: { deletedAt: null },
+            orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+            take: 10,
+            select: {
+              id: true,
+              fullName: true,
+              city: true,
+              state: true,
+              pinCode: true,
+              isDefault: true,
+            },
+          },
+          orders: {
+            where: { status: { not: "PENDING_PAYMENT" } },
+            orderBy: { createdAt: "desc" },
+            take: 100,
+            select: {
+              id: true,
+              number: true,
+              status: true,
+              totalPaise: true,
+              createdAt: true,
+            },
           },
         },
-        orders: {
-          where: { status: { not: "PENDING_PAYMENT" } },
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            number: true,
-            status: true,
-            totalPaise: true,
-            createdAt: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: dbOrderBy,
+        ...(useDbSort ? { skip, take: perPage } : { skip: 0, take: 500 }),
+      }),
+    ]);
 
     const enriched = rawCustomers.map((c) => {
       const validOrders = c.orders.filter((o) => o.status !== "CANCELLED");
@@ -104,28 +131,23 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    enriched.sort((a, b) => {
-      switch (sort) {
-        case "spent-desc":
-          return b.totalSpentPaise - a.totalSpentPaise;
-        case "orders-desc":
-          return b.orderCount - a.orderCount;
-        case "name-asc":
-          return a.name.localeCompare(b.name);
-        default:
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      }
-    });
+    if (!useDbSort) {
+      enriched.sort((a, b) => {
+        if (sort === "spent-desc") return b.totalSpentPaise - a.totalSpentPaise;
+        if (sort === "orders-desc") return b.orderCount - a.orderCount;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+    }
 
-    const total = enriched.length;
+    const total = totalCount;
     const totalPages = Math.max(1, Math.ceil(total / perPage));
-    const items = enriched.slice((page - 1) * perPage, page * perPage);
+    const items = useDbSort ? enriched : enriched.slice(skip, skip + perPage);
 
     const summary = {
-      totalCustomers: total,
-      activeCustomers: enriched.filter((c) => c.isActive).length,
-      customersWithOrders: enriched.filter((c) => c.orderCount > 0).length,
-      totalRevenuePaise: enriched.reduce((acc, c) => acc + c.totalSpentPaise, 0),
+      totalCustomers: totalCount,
+      activeCustomers: activeCount,
+      customersWithOrders: withOrdersCount,
+      totalRevenuePaise: revenueAgg._sum.totalPaise ?? 0,
     };
 
     return apiSuccess({

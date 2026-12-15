@@ -70,6 +70,87 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
   } | null>(null);
   const [couponLoading, setCouponLoading] = React.useState(false);
   const [couponError, setCouponError] = React.useState<string | null>(null);
+  const [serverPricing, setServerPricing] = React.useState<{
+    subtotalPaise: number;
+    productSavingsPaise: number;
+    comboSavingsPaise: number;
+    couponDiscountPaise: number;
+    shippingPaise: number;
+    isShippingFree: boolean;
+    lines: Array<{
+      item?: { id?: string; variantId?: string };
+      lineFinalPaise: number;
+    }>;
+  } | null>(null);
+
+  const generateIdempotencyKey = React.useCallback(() => {
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `ord_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  }, []);
+
+  const submitLockRef = React.useRef(false);
+  const idempotencyKeyRef = React.useRef<string>("");
+  const cartSignature = React.useMemo(
+    () =>
+      JSON.stringify({
+        items: items.map((i) => ({ id: i.id, q: i.quantity })),
+        coupon: appliedCoupon?.code ?? null,
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        street: street.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        pincode: pincode.trim(),
+        paymentMethod,
+      }),
+    [items, appliedCoupon?.code, name, phone, email, street, city, state, pincode, paymentMethod],
+  );
+
+  React.useEffect(() => {
+    idempotencyKeyRef.current = generateIdempotencyKey();
+  }, [cartSignature, generateIdempotencyKey]);
+
+  React.useEffect(() => {
+    if (items.length === 0) {
+      setServerPricing(null);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/pricing/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: items.map((i) => ({
+          id: i.id,
+          productId: i.productId,
+          variantId: i.id,
+          quantity: i.quantity,
+        })),
+        couponCode: appliedCoupon?.code ?? null,
+      }),
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled) return;
+        if (json.ok && json.data?.pricing) {
+          setServerPricing(json.data.pricing);
+          if (appliedCoupon?.code && json.data.couponError) {
+            setCouponError(json.data.couponError);
+            setAppliedCoupon(null);
+          }
+        } else {
+          setServerPricing(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setServerPricing(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [items, appliedCoupon?.code]);
 
   React.useEffect(() => {
     setMounted(true);
@@ -176,14 +257,31 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
   }
 
   const FREE_SHIPPING_THRESHOLD = 99900;
-  const isFreeShipping = subtotalPaise >= FREE_SHIPPING_THRESHOLD;
-  const shippingPaise = isFreeShipping ? 0 : 4900;
-  const couponDiscountPaise = appliedCoupon ? appliedCoupon.discountPaise : 0;
-  const taxableSubtotalPaise = Math.max(0, subtotalPaise - couponDiscountPaise);
-  const discountRatio = subtotalPaise > 0 ? taxableSubtotalPaise / subtotalPaise : 1;
+  const effectiveSubtotalPaise = serverPricing ? serverPricing.subtotalPaise : subtotalPaise;
+  const isFreeShipping = serverPricing
+    ? serverPricing.isShippingFree
+    : effectiveSubtotalPaise >= FREE_SHIPPING_THRESHOLD;
+  const shippingPaise = serverPricing ? serverPricing.shippingPaise : isFreeShipping ? 0 : 4900;
+  const couponDiscountPaise = serverPricing
+    ? serverPricing.couponDiscountPaise
+    : appliedCoupon
+      ? appliedCoupon.discountPaise
+      : 0;
+  const offerAndComboSavingsPaise = serverPricing
+    ? serverPricing.productSavingsPaise + serverPricing.comboSavingsPaise
+    : 0;
+  const taxableSubtotalPaise = Math.max(0, effectiveSubtotalPaise - couponDiscountPaise);
+  const baseLineSubtotal = serverPricing
+    ? serverPricing.lines.reduce((acc, l) => acc + l.lineFinalPaise, 0)
+    : subtotalPaise;
+  const discountRatio = baseLineSubtotal > 0 ? taxableSubtotalPaise / baseLineSubtotal : 1;
   const gstPaise = items.reduce((acc, item) => {
     const rate = item.gstRate ?? 5;
-    return acc + Math.round(item.pricePaise * item.quantity * discountRatio * (rate / 100));
+    const matchedLine = serverPricing?.lines.find(
+      (l) => l.item?.variantId === item.id || l.item?.id === item.id,
+    );
+    const lineBase = matchedLine?.lineFinalPaise ?? item.pricePaise * item.quantity;
+    return acc + Math.round(lineBase * discountRatio * (rate / 100));
   }, 0);
   const totalAmountPaise = taxableSubtotalPaise + gstPaise + shippingPaise;
 
@@ -219,11 +317,13 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || submitting) return;
     const newErrors: Record<string, string> = {};
 
+    const cleanPhoneDigits = phone.replace(/\D/g, "").replace(/^91(?=[6-9]\d{9}$)/, "");
     if (!name.trim() || name.length < 2) newErrors.name = "Enter your full name.";
-    if (!phone.trim() || phone.replace(/\D/g, "").length < 10) {
-      newErrors.phone = "Enter a valid 10-digit mobile number.";
+    if (!/^[6-9]\d{9}$/.test(cleanPhoneDigits)) {
+      newErrors.phone = "Enter a valid 10-digit Indian mobile number.";
     }
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       newErrors.email = "Enter a valid email address for your order & invoice.";
@@ -231,7 +331,7 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
     if (!street.trim() || street.length < 5) newErrors.street = "Enter complete street address.";
     if (!city.trim()) newErrors.city = "Enter city.";
     if (!state.trim()) newErrors.state = "Enter state.";
-    if (!/^\d{6}$/.test(pincode.trim())) newErrors.pincode = "Enter a valid 6-digit PIN code.";
+    if (!/^[1-8]\d{5}$/.test(pincode.trim())) newErrors.pincode = "Enter a valid 6-digit Indian PIN code.";
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -240,7 +340,9 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
     }
 
     setErrors({});
+    submitLockRef.current = true;
     setSubmitting(true);
+    let razorpayModalOpened = false;
 
     try {
       // 1. Create order in PostgreSQL database
@@ -260,7 +362,7 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
         })),
         shippingAddress: {
           name: name.trim(),
-          phone: phone.trim().startsWith("+91") ? phone.trim() : `+91${phone.trim().replace(/^0+/, "")}`,
+          phone: `+91${phone.replace(/\D/g, "").slice(-10)}`,
           street: street.trim(),
           city: city.trim(),
           state: state.trim(),
@@ -269,6 +371,7 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
         email: email.trim().toLowerCase(),
         paymentMethod,
         couponCode: appliedCoupon?.code,
+        idempotencyKey: idempotencyKeyRef.current || undefined,
       };
 
       const res = await fetch("/api/orders", {
@@ -279,33 +382,44 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
 
       const json = await res.json();
       if (!res.ok || !json.ok) {
+        if (res.status === 409 || json.error?.code === "ORDER_RETRY_REQUIRED" || res.status >= 400) {
+          idempotencyKeyRef.current = generateIdempotencyKey();
+        }
         throw new Error(json.error?.message || json.error || "Failed to create order");
       }
 
       const createdOrderId = json.data.orderId;
       const createdOrderNumber = json.data.orderNumber;
+      const orderAccessToken = json.data.orderAccessToken as string | undefined;
       const totalPaise = json.data.totalPaise;
 
       // 2. Initiate Razorpay Checkout
       const rzpRes = await fetch("/api/checkout/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: createdOrderId }),
+        body: JSON.stringify({ orderId: createdOrderId, orderAccessToken }),
       });
 
-      const rzpJson = await rzpRes.json();
+      const rzpJson = await rzpRes.json().catch(() => ({}));
       if (!rzpRes.ok || !rzpJson.ok) {
-        throw new Error("Failed to initialize Razorpay checkout");
+        if (rzpRes.status === 409 || rzpRes.status === 400) {
+          idempotencyKeyRef.current = generateIdempotencyKey();
+        }
+        throw new Error(rzpJson.error?.message || "Failed to initialize Razorpay checkout");
       }
 
       const rzpData = rzpJson.data;
 
       // If Razorpay JS SDK is loaded, not paused/simulated, and non-mock key is set
+      const sdkReady = typeof window !== "undefined" && Boolean((window as any).Razorpay);
+      if (!rzpData.paused && !rzpData.simulated && !sdkReady) {
+        throw new Error("Razorpay payment gateway is still loading. Please try again in a moment.");
+      }
+
       const isRealRazorpay =
         !rzpData.paused &&
         !rzpData.simulated &&
-        typeof window !== "undefined" &&
-        (window as any).Razorpay &&
+        sdkReady &&
         rzpData.keyId &&
         !rzpData.keyId.includes("Demo");
 
@@ -350,26 +464,56 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
             },
           },
           theme: { color: "#A8D92F" },
+          modal: {
+            ondismiss: function () {
+              submitLockRef.current = false;
+              setSubmitting(false);
+            },
+          },
           handler: async function (response: any) {
-            await fetch("/api/checkout/razorpay/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
+            try {
+              const verifyRes = await fetch("/api/checkout/razorpay/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  orderId: createdOrderId,
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpaySignature: response.razorpay_signature,
+                  orderAccessToken,
+                }),
+              });
+              const verifyJson = await verifyRes.json().catch(() => ({}));
+              if (!verifyRes.ok || !verifyJson.ok) {
+                const msg =
+                  verifyJson.error?.message ||
+                  "Payment could not be verified. Please contact support with your payment ID.";
+                setErrors((prev) => ({ ...prev, form: msg }));
+                toast({ title: "Payment verification failed", description: msg, variant: "error" });
+                submitLockRef.current = false;
+                setSubmitting(false);
+                return;
+              }
+              finishCheckoutCart();
+              setPlacedOrder({
                 orderId: createdOrderId,
-                razorpayOrderId: response.razorpay_order_id,
-                razorpayPaymentId: response.razorpay_payment_id,
-                razorpaySignature: response.razorpay_signature,
-              }),
-            });
-            finishCheckoutCart();
-            setPlacedOrder({
-              orderId: createdOrderId,
-              orderNumber: createdOrderNumber,
-              totalPaise,
-            });
-            toast({ title: "Payment verified successfully!", variant: "success" });
+                orderNumber: createdOrderNumber,
+                totalPaise,
+              });
+              submitLockRef.current = false;
+              setSubmitting(false);
+              toast({ title: "Payment verified successfully!", variant: "success" });
+            } catch (verifyErr) {
+              const msg =
+                verifyErr instanceof Error ? verifyErr.message : "Payment verification error.";
+              setErrors((prev) => ({ ...prev, form: msg }));
+              toast({ title: "Payment verification failed", description: msg, variant: "error" });
+              submitLockRef.current = false;
+              setSubmitting(false);
+            }
           },
         });
+        razorpayModalOpened = true;
         rzp.open();
       } else {
         // Direct sandbox/test mode verification simulation
@@ -381,6 +525,7 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
             razorpayOrderId: rzpData.razorpayOrderId,
             razorpayPaymentId: `pay_sim_${Date.now()}`,
             razorpaySignature: "simulated_success_sig",
+            orderAccessToken,
           }),
         });
 
@@ -400,7 +545,10 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
     } catch (err: any) {
       toast({ title: err.message || "Failed to place order", variant: "error" });
     } finally {
-      setSubmitting(false);
+      if (!razorpayModalOpened) {
+        submitLockRef.current = false;
+        setSubmitting(false);
+      }
     }
   };
 
@@ -519,13 +667,18 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-ink mb-1">State</label>
+                <label className="block text-xs font-semibold text-ink mb-1">
+                  State <span className="text-danger">*</span>
+                </label>
                 <input
                   type="text"
                   value={state}
                   onChange={(e) => setState(e.target.value)}
-                  className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
+                  className={`min-h-9 w-full rounded border bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none ${
+                    errors.state ? "border-danger" : "border-line"
+                  }`}
                 />
+                {errors.state && <p className="text-[11px] text-danger mt-1">{errors.state}</p>}
               </div>
 
               <div>
@@ -700,12 +853,12 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
             <div className="space-y-2 border-t border-line pt-3 text-xs">
               <div className="flex justify-between text-muted">
                 <span>Items Subtotal (Excl. GST)</span>
-                <span>{formatPaise(subtotalPaise)}</span>
+                <span>{formatPaise(effectiveSubtotalPaise)}</span>
               </div>
-              {savingsPaise > 0 && (
+              {savingsPaise + offerAndComboSavingsPaise > 0 && (
                 <div className="flex justify-between text-green-700 font-semibold">
-                  <span>Discount Savings</span>
-                  <span>- {formatPaise(savingsPaise)}</span>
+                  <span>Discount &amp; Offer Savings</span>
+                  <span>- {formatPaise(savingsPaise + offerAndComboSavingsPaise)}</span>
                 </div>
               )}
               {couponDiscountPaise > 0 && (
@@ -731,6 +884,12 @@ export function CheckoutClient({ isBuyNowMode = false }: { isBuyNowMode?: boolea
             </div>
 
             {/* Submit Place Order Button */}
+            {errors.form && (
+              <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs font-medium text-danger">
+                {errors.form}
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting}

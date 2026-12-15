@@ -118,6 +118,14 @@ export function BannersClientManager({
     return "LIVE";
   };
 
+  const toLocalDateTimeInput = (iso?: string | null): string => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const offsetMs = d.getTimezoneOffset() * 60_000;
+    return new Date(d.getTime() - offsetMs).toISOString().slice(0, 16);
+  };
+
   const openCreateModal = () => {
     setEditingBanner(null);
     setFormTitle("");
@@ -126,12 +134,12 @@ export function BannersClientManager({
     setFormMobileImage("/placeholder-hero.svg");
     setFormAltText("GM Garments banner");
     setFormLinkType("category");
-    setFormLinkUrl("/products?category=men");
+    setFormLinkUrl(categories[0] ? `/products?category=${categories[0].slug}` : "/products");
 
     const now = new Date();
     const plus30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    setFormStartsAt(now.toISOString().slice(0, 16));
-    setFormEndsAt(plus30Days.toISOString().slice(0, 16));
+    setFormStartsAt(toLocalDateTimeInput(now.toISOString()));
+    setFormEndsAt(toLocalDateTimeInput(plus30Days.toISOString()));
     setFormPriority(banners.length);
     setFormIsActive(true);
     setFormErrors({});
@@ -147,8 +155,8 @@ export function BannersClientManager({
     setFormAltText(b.altText);
     setFormLinkType(b.linkType as any);
     setFormLinkUrl(b.linkUrl || "");
-    setFormStartsAt(b.startsAt ? new Date(b.startsAt).toISOString().slice(0, 16) : "");
-    setFormEndsAt(b.endsAt ? new Date(b.endsAt).toISOString().slice(0, 16) : "");
+    setFormStartsAt(toLocalDateTimeInput(b.startsAt));
+    setFormEndsAt(toLocalDateTimeInput(b.endsAt));
     setFormPriority(b.priority);
     setFormIsActive(b.isActive);
     setFormErrors({});
@@ -357,7 +365,8 @@ export function BannersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to update banner");
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to update banner");
         toast({ title: "Banner updated successfully", variant: "success" });
       } else {
         const res = await fetch("/api/admin/banners", {
@@ -365,7 +374,8 @@ export function BannersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to create banner");
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to create banner");
         toast({ title: "Banner created successfully", variant: "success" });
       }
 

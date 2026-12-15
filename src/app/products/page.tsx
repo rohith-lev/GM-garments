@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Filter, SlidersHorizontal, X } from "lucide-react";
 
@@ -9,7 +10,53 @@ import { StorefrontHeader } from "@/components/layout/storefront-header";
 import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { ProductCard, type ProductCardData } from "@/components/ui/product-card";
+import { getCategoryKeywords } from "@/lib/seo/keywords";
 import { cn } from "@/lib/utils/cn";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q.trim() : "";
+  const category = typeof params.category === "string" ? params.category.trim() : "";
+  const discount = typeof params.discount === "string" ? params.discount.trim() : "";
+
+  let title = "Shop Surplus Export Garments";
+  let description =
+    "Browse Tirupur export surplus shirts, t-shirts, activewear, footwear, and bags at factory-direct prices.";
+
+  if (q) {
+    title = `Search: "${q}"`;
+    description = `Search results for "${q}" in GM Garments Tirupur export surplus catalog.`;
+  } else if (category) {
+    const label = category
+      .split("-")
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(" ");
+    title = `${label} Surplus Collection`;
+    description = `Shop ${label} export surplus apparel and essentials at GM Garments Tirupur.`;
+  } else if (discount) {
+    title = `Deals & ${discount}%+ Off Surplus Garments`;
+    description = `Save ${discount}% or more on Tirupur export surplus garments at GM Garments.`;
+  }
+
+  const canonical = category ? `/products?category=${encodeURIComponent(category)}` : "/products";
+
+  return {
+    title,
+    description,
+    keywords: getCategoryKeywords(category),
+    alternates: { canonical },
+    openGraph: {
+      title: `${title} | GM Garments`,
+      description,
+      url: canonical,
+      type: "website",
+    },
+  };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +92,12 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const rating = typeof resolvedParams.rating === "string" ? Number(resolvedParams.rating) : undefined;
   const discount = typeof resolvedParams.discount === "string" ? Number(resolvedParams.discount) : undefined;
   const inStock = resolvedParams.inStock === "true";
-  const sort = typeof resolvedParams.sort === "string" ? resolvedParams.sort : "popular";
+  const sort =
+    typeof resolvedParams.sort === "string"
+      ? resolvedParams.sort
+      : q
+        ? "relevance"
+        : "popular";
   const page = typeof resolvedParams.page === "string" ? Math.max(1, Number(resolvedParams.page) || 1) : 1;
 
   // Fetch Category Tree
@@ -58,20 +110,25 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     orderBy: { position: "asc" },
   });
 
-  // Parse storefront list query through Zod schema
-  const parsedQuery = productListQuerySchema.parse({
+  // Parse storefront list query through Zod schema safely
+  const parsedResult = productListQuerySchema.safeParse({
     q,
     category,
     brand,
     minPrice: minPrice ? String(minPrice * 100) : undefined,
     maxPrice: maxPrice ? String(maxPrice * 100) : undefined,
+    rating: rating && !Number.isNaN(rating) ? String(rating) : undefined,
+    discount: discount && !Number.isNaN(discount) ? String(discount) : undefined,
     inStock: inStock ? "true" : undefined,
-    sort: ["popular", "price-asc", "price-desc", "newest", "rating", "relevance"].includes(sort)
+    sort: ["popular", "price-asc", "price-desc", "newest", "rating", "relevance", "discount"].includes(sort)
       ? sort
       : "popular",
     page: String(page),
     perPage: "24",
   });
+  const parsedQuery = parsedResult.success
+    ? parsedResult.data
+    : productListQuerySchema.parse({ sort: "popular", page: "1", perPage: "24" });
 
   // Fetch matching products from real DB
   const listing = await listStorefrontProducts(parsedQuery);
@@ -323,10 +380,65 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                 </p>
               </div>
 
+              {/* Mobile/Tablet Quick Filters Drawer (shown below lg) */}
+              <details className="lg:hidden rounded-lg border border-line bg-page p-2.5 text-xs">
+                <summary className="flex cursor-pointer items-center justify-between font-bold text-ink list-none">
+                  <span className="flex items-center gap-1.5">
+                    <Filter className="size-3.5 text-gold-dark" />
+                    Filter Products {activeFiltersCount > 0 ? `(${activeFiltersCount})` : ""}
+                  </span>
+                  <ChevronRight className="size-4 text-muted" />
+                </summary>
+                <div className="mt-3 space-y-3 border-t border-line pt-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {categoryTree.map((cat) => (
+                      <Link
+                        key={cat.id}
+                        href={createFilterUrl({ category: category === cat.slug ? null : cat.slug })}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                          category === cat.slug
+                            ? "border-gold bg-gold text-charcoal"
+                            : "border-line bg-surface text-ink",
+                        )}
+                      >
+                        {cat.name}
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: "Under ₹499", min: null, max: 499 },
+                      { label: "₹500–₹999", min: 500, max: 999 },
+                      { label: "30%+ Off", discount: 30 },
+                      { label: "4★ & Above", rating: 4 },
+                      { label: "In Stock", inStock: true },
+                    ].map((quick, idx) => (
+                      <Link
+                        key={idx}
+                        href={
+                          "discount" in quick
+                            ? createFilterUrl({ discount: discount === quick.discount ? null : quick.discount! })
+                            : "rating" in quick
+                              ? createFilterUrl({ rating: rating === quick.rating ? null : quick.rating! })
+                              : "inStock" in quick
+                                ? createFilterUrl({ inStock: inStock ? null : "true" })
+                                : createFilterUrl({ minPrice: quick.min, maxPrice: quick.max })
+                        }
+                        className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink"
+                      >
+                        {quick.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </details>
+
               {/* Sort Tabs (Flipkart Style) */}
               <div className="flex items-center gap-1 text-xs overflow-x-auto [scrollbar-width:none]">
                 <span className="text-muted font-semibold mr-1 shrink-0">Sort By:</span>
                 {[
+                  ...(q ? [{ label: "Relevance", value: "relevance" }] : []),
                   { label: "Featured & Top Offers", value: "popular" },
                   { label: "Highest Discount", value: "discount" },
                   { label: "Price -- Low to High", value: "price-asc" },
@@ -399,8 +511,25 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     <X className="size-3" />
                   </Link>
                 ) : null}
+                {inStock ? (
+                  <Link
+                    href={createFilterUrl({ inStock: null })}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-page"
+                  >
+                    <span>In Stock Only</span>
+                    <X className="size-3" />
+                  </Link>
+                ) : null}
                 <Link
-                  href="/products"
+                  href={createFilterUrl({
+                    category: null,
+                    brand: null,
+                    minPrice: null,
+                    maxPrice: null,
+                    rating: null,
+                    discount: null,
+                    inStock: null,
+                  })}
                   className="text-xs font-bold text-danger hover:underline ml-2"
                 >
                   Clear All

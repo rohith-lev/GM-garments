@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
+import { redirect } from "next/navigation";
 import { Store, User } from "lucide-react";
 
-import { ClientRedirect } from "@/components/auth/client-redirect";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { getCustomerSession } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
-  title: "My Account – GM Garments",
+  title: "My Account",
+  robots: { index: false, follow: false },
 };
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   const session = await getCustomerSession();
-  if (!session) return <ClientRedirect to="/login?next=/account" />;
+  if (!session) redirect("/login?next=/account");
 
   const displayName = session.user.name || session.user.phone || "Customer";
 

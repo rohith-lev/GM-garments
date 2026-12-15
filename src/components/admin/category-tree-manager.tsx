@@ -186,13 +186,16 @@ export function CategoryTreeManager({ initialCategories }: { initialCategories: 
       .replace(/(^-|-$)/g, "");
   };
 
-  // Category descendant check for cycle prevention
+  // Category descendant check for cycle prevention via parentId chain
   const isDescendant = (candidateParentId: string, currentId: string): boolean => {
     if (!candidateParentId || candidateParentId === currentId) return true;
-    const parentNode = categories.find((c) => c.id === candidateParentId);
-    if (!parentNode) return false;
-    if (parentNode.path.startsWith(`/${currentId}`) || parentNode.path.includes(`/${currentId}/`)) {
-      return true;
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    const visited = new Set<string>();
+    let cursor = byId.get(candidateParentId);
+    while (cursor && !visited.has(cursor.id)) {
+      if (cursor.id === currentId || cursor.parentId === currentId) return true;
+      visited.add(cursor.id);
+      cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
     }
     return false;
   };
@@ -594,7 +597,8 @@ export function CategoryTreeManager({ initialCategories }: { initialCategories: 
                   type="text"
                   placeholder="auto-generated-slug"
                   value={formSlug}
-                  onChange={(e) => setFormSlug(generateSlug(e.target.value))}
+                  onChange={(e) => setFormSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+                  onBlur={(e) => setFormSlug(generateSlug(e.target.value))}
                   className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
                 />
               </div>

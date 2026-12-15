@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { verifyPassword } from "@/lib/auth/password";
 import type { RequestMeta } from "@/lib/security/request-meta";
+import { sha256 } from "@/lib/utils/crypto";
 import { AppError } from "@/lib/utils/errors";
 
 type AdminLoginInput = {
@@ -24,7 +25,7 @@ export async function authenticateAdmin(
       action: "admin.login.failed",
       entityType: "User",
       entityId: null,
-      after: { email, reason: "unknown_or_ineligible" } as Prisma.InputJsonValue,
+      after: { emailHash: sha256(email), reason: "unknown_or_ineligible" } as Prisma.InputJsonValue,
       ipHash: meta.ipHash,
       userAgent: meta.userAgent,
     });

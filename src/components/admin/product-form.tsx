@@ -21,6 +21,7 @@ import {
   IndianRupee,
   Tag,
   Info,
+  Printer,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
@@ -40,6 +41,7 @@ type BrandItem = {
 type FormVariant = {
   id?: string;
   sku: string;
+  barcode: string;
   size: string;
   colorName: string;
   colorHex: string;
@@ -48,8 +50,24 @@ type FormVariant = {
   offerPercent: number;
   onHand: number;
   lowStockThreshold: number;
+  rackLocation: string;
+  sectionId: string;
   isActive: boolean;
 };
+
+type SectionOption = {
+  id: string;
+  name: string;
+  code: string;
+};
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 function calcOfferPercent(mrp: number, price: number): number {
   if (mrp <= 0 || price <= 0 || price > mrp) return 0;
@@ -140,6 +158,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
         return {
           id: v.id,
           sku: v.sku,
+          barcode: v.barcode || "",
           size: v.size || "M",
           colorName: v.colorName || "Pure White",
           colorHex: v.colorHex || "#FFFFFF",
@@ -148,12 +167,15 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           offerPercent: calcOfferPercent(mrpRupees, priceRupees),
           onHand: v.onHand ?? 10,
           lowStockThreshold: v.lowStockThreshold ?? 5,
+          rackLocation: v.rackLocation || "",
+          sectionId: v.sectionId || "",
           isActive: v.isActive !== false,
         };
       })
     : [
         {
           sku: "",
+          barcode: "",
           size: "M",
           colorName: "Pure White",
           colorHex: "#FFFFFF",
@@ -162,11 +184,25 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           offerPercent: 40,
           onHand: 25,
           lowStockThreshold: 5,
+          rackLocation: "",
+          sectionId: "",
           isActive: true,
         },
       ];
   const [variants, setVariants] = React.useState<FormVariant[]>(defaultVariants);
   const [deletedVariantIds, setDeletedVariantIds] = React.useState<string[]>([]);
+  const [sections, setSections] = React.useState<SectionOption[]>([]);
+
+  React.useEffect(() => {
+    fetch("/api/admin/sections")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.ok && Array.isArray(json.data?.sections)) {
+          setSections(json.data.sections.filter((s: any) => s.isActive));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Images
   const [images, setImages] = React.useState<FormImage[]>(
@@ -292,6 +328,15 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
       const clamped = Math.min(99, Math.max(0, Number(val) || 0));
       current.offerPercent = clamped;
       current.priceRupees = calcSellingFromOffer(current.mrpRupees, clamped);
+    } else if (field === "priceRupees") {
+      const safePrice = Math.max(1, Number(val) || 0);
+      current.priceRupees = safePrice;
+      if (current.mrpRupees > 0) {
+        current.offerPercent = Math.min(
+          99,
+          Math.max(0, Math.round((1 - safePrice / current.mrpRupees) * 100)),
+        );
+      }
     }
 
     next[index] = current;
@@ -323,6 +368,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
     const offer = last?.offerPercent ?? quickOffer;
     const newVariant: FormVariant = {
       sku: slug ? `${slug}-${variants.length + 1}`.toUpperCase() : "",
+      barcode: "",
       size: "L",
       colorName: last?.colorName || "Pure White",
       colorHex: last?.colorHex || "#FFFFFF",
@@ -331,6 +377,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
       priceRupees: calcSellingFromOffer(mrp, offer),
       onHand: 15,
       lowStockThreshold: 5,
+      rackLocation: last?.rackLocation || "",
+      sectionId: last?.sectionId || "",
       isActive: true,
     };
     setVariants([...variants, newVariant]);
@@ -522,7 +570,14 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
     try {
       const res = await fetch(`/api/admin/images/${imgId}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete image");
-      setImages(images.filter((img) => img.id !== imgId));
+      setImages((prev) => {
+        const next = prev.filter((img) => img.id !== imgId);
+        const first = next[0];
+        if (first && !next.some((img) => img.isPrimary)) {
+          next[0] = { ...first, isPrimary: true };
+        }
+        return next;
+      });
       setConfirmDeleteImgId(null);
       toast({ title: "Image deleted", variant: "success" });
       setIsDirty(true);
@@ -602,6 +657,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                 .replace(/-+/g, "-")
                 .replace(/^-|-$/g, "")
                 .slice(0, 64),
+            barcode: v.barcode.trim() || null,
             size: v.size.trim() || null,
             sizeOrder: i,
             colorName: v.colorName.trim() || null,
@@ -610,6 +666,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
             mrpPaise: Math.round(v.mrpRupees * 100),
             onHand: Math.max(0, Number(v.onHand) || 0),
             lowStockThreshold: Math.max(0, Number(v.lowStockThreshold) || 5),
+            rackLocation: v.rackLocation.trim() || null,
+            sectionId: v.sectionId || null,
             isActive: v.isActive,
             position: i,
           })),
@@ -689,16 +747,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           }
         }
 
-        // Delete removed variants
-        for (const varId of deletedVariantIds) {
-          const delRes = await fetch(`/api/admin/variants/${varId}`, { method: "DELETE" });
-          if (!delRes.ok) {
-            const errData = await delRes.json().catch(() => ({}));
-            throw new Error(errData.error?.message || "Failed to delete removed variant");
-          }
-        }
-
-        // Save variants: update existing or create new
+        // Save variants FIRST (update existing or create new) so replacing a sole variant
+        // doesn't trigger LAST_VARIANT when deleting old variants below
         for (let i = 0; i < variants.length; i++) {
           const v = variants[i]!;
           const varPayload = {
@@ -710,6 +760,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                 .replace(/-+/g, "-")
                 .replace(/^-|-$/g, "")
                 .slice(0, 64),
+            barcode: v.barcode.trim() || null,
             size: v.size.trim() || null,
             sizeOrder: i,
             colorName: v.colorName.trim() || null,
@@ -718,6 +769,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
             mrpPaise: Math.round(v.mrpRupees * 100),
             onHand: Math.max(0, Number(v.onHand) || 0),
             lowStockThreshold: Math.max(0, Number(v.lowStockThreshold) || 5),
+            rackLocation: v.rackLocation.trim() || null,
+            sectionId: v.sectionId || null,
             isActive: v.isActive,
             position: i,
           };
@@ -742,6 +795,15 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
               const err = await res.json().catch(() => ({}));
               throw new Error(err.error?.message || `Failed to create variant ${v.sku}`);
             }
+          }
+        }
+
+        // Delete removed variants after replacements are created
+        for (const varId of deletedVariantIds) {
+          const delRes = await fetch(`/api/admin/variants/${varId}`, { method: "DELETE" });
+          if (!delRes.ok) {
+            const errData = await delRes.json().catch(() => ({}));
+            throw new Error(errData.error?.message || "Failed to delete removed variant");
           }
         }
 
@@ -862,10 +924,11 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                       type="text"
                       value={slug}
                       onChange={(e) => {
-                        setSlug(generateSlug(e.target.value));
+                        setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
                         setIsSlugManual(true);
                         setIsDirty(true);
                       }}
+                      onBlur={(e) => setSlug(generateSlug(e.target.value))}
                       className="min-h-9 w-full rounded border border-line bg-page px-3 text-xs text-ink focus:border-gold focus:outline-none"
                     />
                     <button
@@ -1142,6 +1205,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                     <th className="py-2 px-1">Size</th>
                     <th className="py-2 px-1">Color</th>
                     <th className="py-2 px-1">SKU</th>
+                    <th className="py-2 px-1">Barcode</th>
+                    <th className="py-2 px-1">Section / Rack</th>
                     <th className="py-2 px-1">MRP (₹)</th>
                     <th className="py-2 px-1">Offer (%)</th>
                     <th className="py-2 px-1">Selling (₹)</th>
@@ -1191,6 +1256,38 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                         </td>
                         <td className="py-2 px-1">
                           <input
+                            type="text"
+                            value={v.barcode}
+                            placeholder="EAN/Barcode"
+                            onChange={(e) => updateVariant(idx, "barcode", e.target.value)}
+                            className="w-28 min-h-7 rounded border border-line bg-page px-1.5 font-mono text-[11px] text-ink"
+                          />
+                        </td>
+                        <td className="py-2 px-1">
+                          <div className="flex flex-col gap-1">
+                            <select
+                              value={v.sectionId}
+                              onChange={(e) => updateVariant(idx, "sectionId", e.target.value)}
+                              className="w-28 min-h-6 rounded border border-line bg-page px-1 text-[10px] text-ink"
+                            >
+                              <option value="">No section</option>
+                              {sections.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              value={v.rackLocation}
+                              placeholder="Rack (F1-R4)"
+                              onChange={(e) => updateVariant(idx, "rackLocation", e.target.value)}
+                              className="w-28 min-h-6 rounded border border-line bg-page px-1.5 text-[10px] text-ink"
+                            />
+                          </div>
+                        </td>
+                        <td className="py-2 px-1">
+                          <input
                             type="number"
                             min={1}
                             value={v.mrpRupees}
@@ -1212,9 +1309,13 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                           </div>
                         </td>
                         <td className="py-2 px-1">
-                          <span className="inline-flex min-h-7 items-center rounded bg-green-50 px-2 text-xs font-bold text-green-800 border border-green-200 whitespace-nowrap">
-                            ₹{v.priceRupees}
-                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={v.priceRupees}
+                            onChange={(e) => updateVariant(idx, "priceRupees", Number(e.target.value))}
+                            className="w-20 min-h-7 rounded border border-green-300 bg-green-50 px-1.5 text-xs font-bold text-green-800"
+                          />
                         </td>
                         <td className="py-2 px-1">
                           <input
@@ -1233,14 +1334,32 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
                           />
                         </td>
                         <td className="py-2 px-1 text-right">
-                          <button
-                            type="button"
-                            disabled={variants.length <= 1}
-                            onClick={() => removeVariant(idx)}
-                            className="inline-flex size-7 items-center justify-center rounded text-muted hover:text-danger disabled:opacity-30"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              title="Print Barcode Hangtag"
+                              onClick={() => {
+                                const w = window.open("", "_blank", "width=340,height=260");
+                                if (!w) return;
+                                const codeText = escapeHtml(v.barcode || v.sku || "GM-TAG");
+                                w.document.write(
+                                  `<!doctype html><html><head><title>Hangtag</title><style>@page{size:50mm 25mm;margin:2mm;}body{font-family:monospace;margin:0;padding:4px;font-size:10px;line-height:1.2;}.brand{font-weight:bold;font-size:11px;}.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0;}.code{font-weight:bold;letter-spacing:1px;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:2px 0;margin:3px 0;text-align:center;}.price{display:flex;justify-content:space-between;font-weight:bold;}</style></head><body><div class="brand">GM GARMENTS</div><div class="name">${escapeHtml(name || "Garment")} (${escapeHtml(v.size)} / ${escapeHtml(v.colorName)})</div><div class="code">*${codeText}*</div><div class="price"><span>MRP ₹${v.mrpRupees}</span><span>SELL ₹${v.priceRupees}</span></div><script>window.onload=()=>window.print();</script></body></html>`,
+                                );
+                                w.document.close();
+                              }}
+                              className="inline-flex size-7 items-center justify-center rounded text-muted hover:text-ink"
+                            >
+                              <Printer className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={variants.length <= 1}
+                              onClick={() => removeVariant(idx)}
+                              className="inline-flex size-7 items-center justify-center rounded text-muted hover:text-danger disabled:opacity-30"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

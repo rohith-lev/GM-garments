@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { ProductsClientTable } from "@/components/admin/products-client-table";
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {
+  await requireAdminPage("products.view");
   // Fetch categories and brands for filter dropdowns
   const [categories, brands] = await Promise.all([
     prisma.category.findMany({

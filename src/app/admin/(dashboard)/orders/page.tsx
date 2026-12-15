@@ -28,6 +28,9 @@ export default async function AdminOrdersPage({
     include: {
       items: true,
       user: { select: { id: true, name: true, phone: true, email: true } },
+      billedBy: { select: { id: true, name: true } },
+      section: { select: { id: true, name: true, code: true } },
+      terminal: { select: { id: true, name: true, code: true } },
       payments: {
         select: {
           id: true,

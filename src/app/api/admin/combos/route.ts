@@ -4,6 +4,8 @@ import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { comboCreateSchema } from "@/lib/validation/offers";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
+import { parsePagination } from "@/lib/utils/pagination";
+import { serializeAdminComboById } from "@/lib/offers/admin-serializers";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { generateOfferBanner } from "@/lib/banners/generate-banner";
 
@@ -14,8 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     await requireAdminActor(request, "offers.view");
     const { searchParams } = request.nextUrl;
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const perPage = Math.min(100, Math.max(1, parseInt(searchParams.get("perPage") || "20", 10)));
+    const { page, perPage } = parsePagination(searchParams, { defaultPerPage: 20 });
     const q = searchParams.get("q")?.trim();
     const status = searchParams.get("status");
 
@@ -210,7 +211,8 @@ export async function POST(request: NextRequest) {
       userAgent: actor.userAgent,
     });
 
-    return apiSuccess({ combo }, 201);
+    const serialized = await serializeAdminComboById(combo.id);
+    return apiSuccess({ combo: serialized }, 201);
   } catch (error) {
     return handleApiError(error);
   }

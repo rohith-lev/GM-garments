@@ -168,8 +168,12 @@ export function isScheduleLive(
 /**
  * Checks if a specific product matches the targeting conditions of an offer.
  */
-export function matchesOfferTarget(offer: OfferRule, product: ProductTargetInput): boolean {
-  if (!isScheduleLive(offer)) return false;
+export function matchesOfferTarget(
+  offer: OfferRule,
+  product: ProductTargetInput,
+  now: Date = new Date(),
+): boolean {
+  if (!isScheduleLive(offer, now)) return false;
   if (offer.appliesToAll) return true;
 
   if (offer.productIds?.length && offer.productIds.includes(product.id)) {
@@ -233,7 +237,7 @@ export function evaluateProductPrice(input: {
   const mrp = variant.mrpPaise;
 
   const matchingOffers = activeOffers.filter(
-    (offer) => isScheduleLive(offer, now) && matchesOfferTarget(offer, product),
+    (offer) => isScheduleLive(offer, now) && matchesOfferTarget(offer, product, now),
   );
 
   let bestOffer: {
@@ -307,31 +311,87 @@ export function evaluateCartPricing(input: {
     activeCombos = [],
     coupon = null,
     freeShippingThresholdPaise = 99900, // ₹999 free shipping standard
-    baseShippingPaise = 7000,          // ₹70 standard shipping
+    baseShippingPaise = 4900,          // ₹49 standard shipping
     now = new Date(),
   } = input;
 
-  // 1. Evaluate Line Items with individual product offers
-  const lines: CartLineResult[] = items.map((item) => {
+  // 1. Merge duplicate (productId, variantId) items so BOGO + combo math cannot be split across lines
+  const mergedMap = new Map<string, CartItemInput>();
+  for (const raw of items) {
+    const key = `${raw.productId}:${raw.variantId}`;
+    const existing = mergedMap.get(key);
+    if (existing) {
+      mergedMap.set(key, { ...existing, quantity: existing.quantity + raw.quantity });
+    } else {
+      mergedMap.set(key, { ...raw });
+    }
+  }
+  const normalizedItems = Array.from(mergedMap.values());
+  const rawCartBasePaise = normalizedItems.reduce(
+    (acc, item) => acc + item.unitPricePaise * item.quantity,
+    0,
+  );
+
+  // 2. Evaluate Line Items with individual product offers
+  const lines: CartLineResult[] = normalizedItems.map((item) => {
+    const productTarget: ProductTargetInput = {
+      id: item.productId,
+      categoryId: item.categoryId,
+      brandId: item.brandId,
+      tags: item.tags,
+    };
+
     const evaluated = evaluateProductPrice({
-      product: {
-        id: item.productId,
-        categoryId: item.categoryId,
-        brandId: item.brandId,
-        tags: item.tags,
-      },
+      product: productTarget,
       variant: {
         pricePaise: item.unitPricePaise,
         mrpPaise: item.unitMrpPaise,
       },
-      activeOffers,
+      activeOffers: activeOffers.filter(
+        (o) =>
+          (!o.minQuantity || item.quantity >= o.minQuantity) &&
+          (!o.minCartPaise || rawCartBasePaise >= o.minCartPaise),
+      ),
       now,
     });
 
     const lineBase = item.unitPricePaise * item.quantity;
     const lineMrp = item.unitMrpPaise * item.quantity;
-    const lineFinal = evaluated.finalPricePaise * item.quantity;
-    const lineDiscount = lineBase - lineFinal;
+    let lineFinal = evaluated.finalPricePaise * item.quantity;
+    let lineDiscount = lineBase - lineFinal;
+    let appliedOffer = evaluated.appliedOffer;
+
+    // Also evaluate BUY_X_GET_Y offers at line-quantity level
+    for (const offer of activeOffers) {
+      if (
+        offer.type !== "BUY_X_GET_Y" ||
+        !offer.buyQuantity ||
+        !offer.getQuantity ||
+        !matchesOfferTarget(offer, productTarget, now) ||
+        (offer.minQuantity && item.quantity < offer.minQuantity) ||
+        (offer.minCartPaise && rawCartBasePaise < offer.minCartPaise)
+      ) {
+        continue;
+      }
+      const groupSize = offer.buyQuantity + offer.getQuantity;
+      if (groupSize <= 0 || item.quantity < groupSize) continue;
+      const freeUnits = Math.floor(item.quantity / groupSize) * offer.getQuantity;
+      const pct = offer.getPercentOff ?? 100;
+      const bogoDiscount = Math.min(
+        lineBase,
+        Math.round(freeUnits * item.unitPricePaise * (pct / 100)),
+      );
+      if (bogoDiscount > lineDiscount) {
+        lineDiscount = bogoDiscount;
+        lineFinal = Math.max(0, lineBase - bogoDiscount);
+        appliedOffer = {
+          id: offer.id,
+          title: offer.title,
+          type: offer.type,
+          discountPaise: Math.round(bogoDiscount / item.quantity),
+        };
+      }
+    }
 
     return {
       item,
@@ -339,7 +399,7 @@ export function evaluateCartPricing(input: {
       lineMrpPaise: lineMrp,
       lineFinalPaise: lineFinal,
       lineDiscountPaise: lineDiscount,
-      appliedOffer: evaluated.appliedOffer,
+      appliedOffer,
     };
   });
 
@@ -347,78 +407,78 @@ export function evaluateCartPricing(input: {
   const mrpTotal = lines.reduce((acc, l) => acc + l.lineMrpPaise, 0);
   const productSavings = lines.reduce((acc, l) => acc + l.lineDiscountPaise, 0);
 
-  // 2. Evaluate Combo Offer Bundles
-  // A combo applies when all bundle items exist in the cart with required quantities.
+  // 3. Evaluate Combo Offer Bundles using exact per-line remaining unit pools
   const appliedCombos: AppliedComboResult[] = [];
   let totalComboSavings = 0;
-
-  // Inventory pool tracking to ensure multiple combos consume items properly
-  const itemCounts = new Map<string, number>();
-  for (const item of items) {
-    const key = `${item.productId}:${item.variantId}`;
-    itemCounts.set(key, (itemCounts.get(key) || 0) + item.quantity);
-    // Also track by product ID if combo doesn't specify a variant
-    itemCounts.set(item.productId, (itemCounts.get(item.productId) || 0) + item.quantity);
-  }
+  const remainingUnits = lines.map((l) => l.item.quantity);
 
   const liveCombos = activeCombos.filter((c) => isScheduleLive(c, now));
   for (const combo of liveCombos) {
     if (!combo.items.length) continue;
 
-    // Determine how many complete bundles exist in the cart
-    let possibleBundles = Infinity;
-    for (const req of combo.items) {
-      const available = req.variantId
-        ? itemCounts.get(`${req.productId}:${req.variantId}`) || 0
-        : itemCounts.get(req.productId) || 0;
-      const bundlesFromThis = Math.floor(available / req.quantity);
-      if (bundlesFromThis < possibleBundles) {
-        possibleBundles = bundlesFromThis;
+    let possibleBundles = 0;
+    let totalConsumedValuePaise = 0;
+    const simulatedRemaining = [...remainingUnits];
+
+    // Greedily consume complete bundles one at a time against shared pool
+    while (true) {
+      let canFormBundle = true;
+      let singleBundleValuePaise = 0;
+      const stepRemaining = [...simulatedRemaining];
+
+      for (const req of combo.items) {
+        let needed = req.quantity;
+        for (let idx = 0; idx < lines.length && needed > 0; idx++) {
+          const line = lines[idx]!;
+          const matchesProduct = line.item.productId === req.productId;
+          const matchesVariant = !req.variantId || line.item.variantId === req.variantId;
+          if (!matchesProduct || !matchesVariant) continue;
+
+          const avail = stepRemaining[idx] ?? 0;
+          if (avail <= 0) continue;
+
+          const take = Math.min(avail, needed);
+          const effectiveUnitPrice = line.lineFinalPaise / line.item.quantity;
+          singleBundleValuePaise += effectiveUnitPrice * take;
+          stepRemaining[idx] = avail - take;
+          needed -= take;
+        }
+        if (needed > 0) {
+          canFormBundle = false;
+          break;
+        }
+      }
+
+      if (!canFormBundle) break;
+
+      possibleBundles += 1;
+      totalConsumedValuePaise += singleBundleValuePaise;
+      for (let i = 0; i < stepRemaining.length; i++) {
+        simulatedRemaining[i] = stepRemaining[i]!;
       }
     }
 
-    if (possibleBundles > 0 && possibleBundles !== Infinity) {
-      // Calculate bundle savings
-      let bundleBasePrice = 0;
-      for (const req of combo.items) {
-        const cartItem = items.find(
-          (i) => i.productId === req.productId && (!req.variantId || i.variantId === req.variantId),
-        );
-        const unitPrice = cartItem ? cartItem.unitPricePaise : 0;
-        bundleBasePrice += unitPrice * req.quantity;
-      }
-
-      let bundleFinalPrice = bundleBasePrice;
+    if (possibleBundles > 0) {
+      const roundedBase = Math.round(totalConsumedValuePaise);
+      let targetBundlePrice = roundedBase;
       if (combo.comboPricePaise != null) {
-        bundleFinalPrice = combo.comboPricePaise;
+        targetBundlePrice = combo.comboPricePaise * possibleBundles;
       } else if (combo.discountPercent != null) {
-        bundleFinalPrice = Math.round(
-          (bundleBasePrice * (100 - combo.discountPercent)) / 100,
-        );
+        targetBundlePrice = Math.round((roundedBase * (100 - combo.discountPercent)) / 100);
       }
 
-      const savingsPerBundle = Math.max(0, bundleBasePrice - bundleFinalPrice);
-      const totalSavingsForCombo = savingsPerBundle * possibleBundles;
-
+      const totalSavingsForCombo = Math.max(0, roundedBase - targetBundlePrice);
       if (totalSavingsForCombo > 0) {
         appliedCombos.push({
           comboId: combo.id,
           title: combo.title,
           count: possibleBundles,
           savingsPaise: totalSavingsForCombo,
-          finalComboPricePaise: bundleFinalPrice * possibleBundles,
+          finalComboPricePaise: targetBundlePrice,
         });
-
         totalComboSavings += totalSavingsForCombo;
-
-        // Deduct consumed items from pool
-        for (const req of combo.items) {
-          const used = req.quantity * possibleBundles;
-          if (req.variantId) {
-            const key = `${req.productId}:${req.variantId}`;
-            itemCounts.set(key, Math.max(0, (itemCounts.get(key) || 0) - used));
-          }
-          itemCounts.set(req.productId, Math.max(0, (itemCounts.get(req.productId) || 0) - used));
+        for (let i = 0; i < simulatedRemaining.length; i++) {
+          remainingUnits[i] = simulatedRemaining[i]!;
         }
       }
     }
@@ -426,15 +486,30 @@ export function evaluateCartPricing(input: {
 
   const subtotalAfterCombos = Math.max(0, baseSubtotal - totalComboSavings);
 
-  // 3. Evaluate Coupon Application
+  // 4. Evaluate Coupon Application on post-combo prices
   let couponDiscount = 0;
   let appliedCouponResult: { code: string; discountPaise: number } | null = null;
 
   if (coupon && isScheduleLive(coupon, now)) {
-    const meetsMinCart = !coupon.minCartPaise || subtotalAfterCombos >= coupon.minCartPaise;
-    if (meetsMinCart) {
+    const offerById = new Map(activeOffers.map((o) => [o.id, o]));
+    const couponEligiblePreCombo = lines.reduce((acc, line) => {
+      if (line.appliedOffer) {
+        const rule = offerById.get(line.appliedOffer.id);
+        if (rule && rule.stackableWithCoupons === false) {
+          return acc;
+        }
+      }
+      return acc + line.lineFinalPaise;
+    }, 0);
+    const postComboRatio = baseSubtotal > 0 ? subtotalAfterCombos / baseSubtotal : 1;
+    const effectiveCouponBase = Math.min(
+      subtotalAfterCombos,
+      Math.round(couponEligiblePreCombo * postComboRatio),
+    );
+    const meetsMinCart = !coupon.minCartPaise || effectiveCouponBase >= coupon.minCartPaise;
+    if (meetsMinCart && effectiveCouponBase > 0) {
       if (coupon.discountType === "PERCENT" && coupon.valuePercent) {
-        couponDiscount = Math.round((subtotalAfterCombos * coupon.valuePercent) / 100);
+        couponDiscount = Math.round((effectiveCouponBase * coupon.valuePercent) / 100);
       } else if (coupon.discountType === "FLAT" && coupon.valuePaise) {
         couponDiscount = coupon.valuePaise;
       }
@@ -443,7 +518,7 @@ export function evaluateCartPricing(input: {
         couponDiscount = coupon.maxDiscountPaise;
       }
 
-      couponDiscount = Math.min(subtotalAfterCombos, Math.max(0, couponDiscount));
+      couponDiscount = Math.min(effectiveCouponBase, Math.max(0, couponDiscount));
       if (couponDiscount > 0) {
         appliedCouponResult = {
           code: coupon.code,
@@ -453,24 +528,24 @@ export function evaluateCartPricing(input: {
     }
   }
 
-  // 4. Evaluate Shipping
-  // Free shipping if subtotal qualifies OR any active offer provides FREE_SHIPPING
+  // 5. Evaluate Shipping against net post-coupon subtotal
+  const netSubtotal = Math.max(0, subtotalAfterCombos - couponDiscount);
   const hasFreeShippingOffer = activeOffers.some(
     (o) =>
       isScheduleLive(o, now) &&
       o.type === "FREE_SHIPPING" &&
-      (!o.minCartPaise || subtotalAfterCombos >= o.minCartPaise),
+      (!o.minCartPaise || netSubtotal >= o.minCartPaise),
   );
 
   const isShippingFree =
-    items.length === 0 ||
-    subtotalAfterCombos >= freeShippingThresholdPaise ||
+    normalizedItems.length === 0 ||
+    netSubtotal >= freeShippingThresholdPaise ||
     hasFreeShippingOffer;
 
   const shipping = isShippingFree ? 0 : baseShippingPaise;
 
-  const totalPaise = Math.max(0, subtotalAfterCombos - couponDiscount + shipping);
-  const totalSavings = mrpTotal - (totalPaise - shipping);
+  const totalPaise = netSubtotal + shipping;
+  const totalSavings = mrpTotal - netSubtotal;
 
   return {
     lines,

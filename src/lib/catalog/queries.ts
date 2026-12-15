@@ -43,7 +43,7 @@ export type StorefrontListing = {
   totalPages: number;
 };
 
-async function categoryScopeIds(category: string): Promise<string[] | null> {
+async function categoryScopeIds(category: string): Promise<string[]> {
   const match = await prisma.category.findFirst({
     where: {
       isActive: true,
@@ -53,11 +53,12 @@ async function categoryScopeIds(category: string): Promise<string[] | null> {
     select: { id: true, path: true },
   });
 
-  if (!match) return null;
+  if (!match) return [];
 
   const descendants = await prisma.category.findMany({
     where: {
       isActive: true,
+      isDeleted: false,
       OR: [{ id: match.id }, { path: { startsWith: `${match.path}/` } }],
     },
     select: { id: true },
@@ -73,11 +74,14 @@ export function buildStorefrontWhere(
   const where: Prisma.ProductWhereInput = {
     status: "PUBLISHED",
     isDeleted: false,
+    category: { isActive: true, isDeleted: false },
     ...(query.featured ? { isFeatured: true } : {}),
     ...(query.inStock ? { inStock: true } : {}),
   };
 
-  const and: Prisma.ProductWhereInput[] = [];
+  const and: Prisma.ProductWhereInput[] = [
+    { OR: [{ brandId: null }, { brand: { isActive: true } }] },
+  ];
 
   if (scopeIds) {
     and.push({ categoryId: { in: scopeIds } });
@@ -93,7 +97,7 @@ export function buildStorefrontWhere(
 
   if (query.size.length > 0) {
     for (const size of query.size) {
-      and.push({ variants: { some: { isActive: true, size } } });
+      and.push({ variants: { some: { isActive: true, isDeleted: false, size } } });
     }
   }
 
@@ -103,6 +107,7 @@ export function buildStorefrontWhere(
         variants: {
           some: {
             isActive: true,
+            isDeleted: false,
             OR: [
               { colorHex: { equals: color, mode: "insensitive" } },
               { colorName: { equals: color, mode: "insensitive" } },
@@ -119,6 +124,10 @@ export function buildStorefrontWhere(
 
   if (typeof query.maxPrice === "number") {
     and.push({ minPricePaise: { lte: query.maxPrice } });
+  }
+
+  if (typeof query.rating === "number" && query.rating > 0) {
+    and.push({ ratingAvg: { gte: query.rating } });
   }
 
   if (and.length > 0) where.AND = and;
@@ -158,8 +167,9 @@ async function listBySmartRanking(
   sort: ProductListQuery["sort"],
   page: number,
   perPage: number,
+  minDiscount?: number,
 ): Promise<StorefrontListing> {
-  const candidates = await prisma.product.findMany({
+  const rawCandidates = await prisma.product.findMany({
     where,
     select: {
       id: true,
@@ -169,13 +179,34 @@ async function listBySmartRanking(
       maxMrpPaise: true,
       soldCount: true,
       createdAt: true,
+      ratingAvg: true,
+      ratingCount: true,
     },
+    take: 500,
+    orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
   });
+
+  const candidates =
+    typeof minDiscount === "number" && minDiscount > 0
+      ? rawCandidates.filter((c) => calcOfferRatio(c.minPricePaise, c.maxMrpPaise) >= minDiscount)
+      : rawCandidates;
 
   candidates.sort((a, b) => {
     const aOffer = calcOfferRatio(a.minPricePaise, a.maxMrpPaise);
     const bOffer = calcOfferRatio(b.minPricePaise, b.maxMrpPaise);
 
+    if (sort === "price-asc") {
+      return a.minPricePaise - b.minPricePaise || b.createdAt.getTime() - a.createdAt.getTime();
+    }
+    if (sort === "price-desc") {
+      return b.minPricePaise - a.minPricePaise || b.createdAt.getTime() - a.createdAt.getTime();
+    }
+    if (sort === "newest") {
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    }
+    if (sort === "rating") {
+      return Number(b.ratingAvg) - Number(a.ratingAvg) || b.ratingCount - a.ratingCount;
+    }
     if (sort === "discount") {
       if (bOffer !== aOffer) return bOffer - aOffer;
       if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
@@ -243,7 +274,12 @@ export async function listStorefrontProducts(
     const scopedWhere: Prisma.ProductWhereInput = { ...where, id: { in: rankedIds } };
 
     if (query.sort === "relevance") {
-      const orderedIds = rankedIds;
+      const matching = await prisma.product.findMany({
+        where: scopedWhere,
+        select: { id: true },
+      });
+      const matchingSet = new Set(matching.map((m) => m.id));
+      const orderedIds = rankedIds.filter((id) => matchingSet.has(id));
       const total = orderedIds.length;
       const start = (query.page - 1) * query.perPage;
       const pageIds = orderedIds.slice(start, start + query.perPage);
@@ -268,8 +304,8 @@ export async function listStorefrontProducts(
       };
     }
 
-    if (query.sort === "popular" || query.sort === "discount") {
-      return listBySmartRanking(scopedWhere, query.sort, query.page, query.perPage);
+    if (query.sort === "popular" || query.sort === "discount" || (typeof query.discount === "number" && query.discount > 0)) {
+      return listBySmartRanking(scopedWhere, query.sort, query.page, query.perPage, query.discount);
     }
 
     const [total, products] = await Promise.all([
@@ -292,8 +328,13 @@ export async function listStorefrontProducts(
     };
   }
 
-  if (query.sort === "relevance" || query.sort === "popular" || query.sort === "discount") {
-    return listBySmartRanking(where, query.sort, query.page, query.perPage);
+  if (
+    query.sort === "relevance" ||
+    query.sort === "popular" ||
+    query.sort === "discount" ||
+    (typeof query.discount === "number" && query.discount > 0)
+  ) {
+    return listBySmartRanking(where, query.sort, query.page, query.perPage, query.discount);
   }
 
   const [total, products] = await Promise.all([
@@ -370,7 +411,13 @@ export type StorefrontProduct = {
 
 export async function getStorefrontProduct(slug: string): Promise<StorefrontProduct | null> {
   const product = await prisma.product.findFirst({
-    where: { slug, status: "PUBLISHED" },
+    where: {
+      slug,
+      status: "PUBLISHED",
+      isDeleted: false,
+      category: { isActive: true, isDeleted: false },
+      OR: [{ brandId: null }, { brand: { isActive: true } }],
+    },
     include: {
       brand: true,
       category: true,
@@ -380,7 +427,7 @@ export async function getStorefrontProduct(slug: string): Promise<StorefrontProd
         include: { variant: { select: { id: true, colorName: true } } },
       },
       variants: {
-        where: { isActive: true },
+        where: { isActive: true, isDeleted: false },
         orderBy: [{ sizeOrder: "asc" }, { position: "asc" }],
         include: { inventory: true },
       },
@@ -395,7 +442,7 @@ export async function getStorefrontProduct(slug: string): Promise<StorefrontProd
     .map((_, index, parts) => `/${parts.slice(0, index + 1).join("/")}`);
 
   const ancestors = await prisma.category.findMany({
-    where: { path: { in: ancestorPaths } },
+    where: { path: { in: ancestorPaths }, isActive: true, isDeleted: false },
     select: { name: true, slug: true, path: true },
     orderBy: { path: "asc" },
   });
@@ -474,7 +521,7 @@ export async function getStorefrontProduct(slug: string): Promise<StorefrontProd
 
 export async function getRelatedProducts(productId: string, categoryId: string, take = 8) {
   const products = await prisma.product.findMany({
-    where: { status: "PUBLISHED", categoryId, id: { not: productId } },
+    where: { status: "PUBLISHED", isDeleted: false, categoryId, id: { not: productId } },
     select: PRODUCT_CARD_SELECT,
     orderBy: [{ soldCount: "desc" }, { ratingAvg: "desc" }],
     take,
@@ -569,7 +616,7 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
 
 export async function getCategoryBySlug(slug: string) {
   return prisma.category.findFirst({
-    where: { slug, isActive: true },
+    where: { slug, isActive: true, isDeleted: false },
     select: {
       id: true,
       name: true,

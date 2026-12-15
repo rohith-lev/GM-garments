@@ -4,6 +4,7 @@ import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { offerUpdateSchema } from "@/lib/validation/offers";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
+import { serializeAdminOfferById } from "@/lib/offers/admin-serializers";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { NotFoundError } from "@/lib/utils/errors";
 
@@ -154,7 +155,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       userAgent: actor.userAgent,
     });
 
-    return apiSuccess({ offer: updated });
+    const serialized = await serializeAdminOfferById(id);
+    return apiSuccess({ offer: serialized });
   } catch (error) {
     return handleApiError(error);
   }

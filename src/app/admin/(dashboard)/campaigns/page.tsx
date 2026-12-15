@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPage } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import {
   SmsCampaignsClient,
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminCampaignsPage() {
-  await requireAdmin("offers.view");
+  await requireAdminPage("customers.view");
 
   const [rawCustomers, rawProducts, rawOffers] = await Promise.all([
     prisma.user.findMany({

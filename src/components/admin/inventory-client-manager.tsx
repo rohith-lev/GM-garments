@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { useToast } from "@/components/ui/toast";
+import { buildCsvDocument } from "@/lib/utils/csv";
 import { formatPaise } from "@/lib/pricing/money";
 import { cn } from "@/lib/utils/cn";
 
@@ -159,13 +160,28 @@ export function InventoryClientManager({
         throw new Error(data.error?.message || "Failed to update stock");
       }
 
+      const prevOnHand = item.onHand;
+      const nextOnHand = data.data.onHand as number;
+
       setItems((prev) =>
         prev.map((i) =>
           i.variantId === item.variantId
-            ? { ...i, onHand: data.data.onHand, updatedAt: data.data.updatedAt }
+            ? { ...i, onHand: nextOnHand, updatedAt: data.data.updatedAt }
             : i,
         ),
       );
+      setStats((prev) => {
+        const wasOut = prevOnHand === 0 ? 1 : 0;
+        const isOut = nextOnHand === 0 ? 1 : 0;
+        const wasLow = prevOnHand > 0 && prevOnHand <= item.lowStockThreshold ? 1 : 0;
+        const isLow = nextOnHand > 0 && nextOnHand <= item.lowStockThreshold ? 1 : 0;
+        return {
+          ...prev,
+          totalUnits: Math.max(0, prev.totalUnits + (nextOnHand - prevOnHand)),
+          outOfStockCount: Math.max(0, prev.outOfStockCount + (isOut - wasOut)),
+          lowStockCount: Math.max(0, prev.lowStockCount + (isLow - wasLow)),
+        };
+      });
 
       // Clear inline edit state
       setEditingStock((prev) => {
@@ -212,13 +228,28 @@ export function InventoryClientManager({
         throw new Error(data.error?.message || "Failed to adjust stock");
       }
 
+      const prevOnHand = noteModalItem.onHand;
+      const nextOnHand = data.data.onHand as number;
+
       setItems((prev) =>
         prev.map((i) =>
           i.variantId === noteModalItem.variantId
-            ? { ...i, onHand: data.data.onHand, updatedAt: data.data.updatedAt }
+            ? { ...i, onHand: nextOnHand, updatedAt: data.data.updatedAt }
             : i,
         ),
       );
+      setStats((prev) => {
+        const wasOut = prevOnHand === 0 ? 1 : 0;
+        const isOut = nextOnHand === 0 ? 1 : 0;
+        const wasLow = prevOnHand > 0 && prevOnHand <= noteModalItem.lowStockThreshold ? 1 : 0;
+        const isLow = nextOnHand > 0 && nextOnHand <= noteModalItem.lowStockThreshold ? 1 : 0;
+        return {
+          ...prev,
+          totalUnits: Math.max(0, prev.totalUnits + (nextOnHand - prevOnHand)),
+          outOfStockCount: Math.max(0, prev.outOfStockCount + (isOut - wasOut)),
+          lowStockCount: Math.max(0, prev.lowStockCount + (isLow - wasLow)),
+        };
+      });
 
       toast({
         title: `Stock updated for ${noteModalItem.sku}`,
@@ -253,27 +284,29 @@ export function InventoryClientManager({
     ];
 
     const rows = items.map((i) => [
-      `"${i.sku}"`,
-      `"${i.productName.replace(/"/g, '""')}"`,
-      `"${i.categoryName}"`,
-      `"${i.size || "-"}"`,
-      `"${i.colorName || "-"}"`,
+      i.sku,
+      i.productName,
+      i.categoryName,
+      i.size || "-",
+      i.colorName || "-",
       (i.pricePaise / 100).toFixed(2),
       i.onHand,
       i.reserved,
       i.lowStockThreshold,
       i.onHand === 0 ? "OUT_OF_STOCK" : i.onHand <= i.lowStockThreshold ? "LOW_STOCK" : "HEALTHY",
-      `"${new Date(i.updatedAt).toLocaleString("en-IN")}"`,
+      new Date(i.updatedAt).toLocaleString("en-IN"),
     ]);
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = buildCsvDocument(headers, rows);
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `gm_garments_inventory_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 
     toast({ title: "Inventory CSV downloaded", variant: "success" });
   };
@@ -495,7 +528,11 @@ export function InventoryClientManager({
                           <div className="relative size-10 shrink-0 rounded-md border border-line bg-page overflow-hidden">
                             {item.imagePublicId ? (
                               <Image
-                                src={`/api/images/${item.imagePublicId}`}
+                                src={
+                                  item.imagePublicId.startsWith("/") || item.imagePublicId.startsWith("http")
+                                    ? item.imagePublicId
+                                    : `/api/images/${item.imagePublicId}`
+                                }
                                 alt={item.productName}
                                 fill
                                 className="object-contain p-0.5"

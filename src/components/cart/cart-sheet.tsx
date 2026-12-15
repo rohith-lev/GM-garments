@@ -25,6 +25,7 @@ export function CartSheet() {
 
   const FREE_SHIPPING_THRESHOLD = 99900;
   const isFreeShipping = subtotalPaise >= FREE_SHIPPING_THRESHOLD;
+  const shippingPaise = items.length === 0 || isFreeShipping ? 0 : 4900;
   const freeShippingDiff = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotalPaise);
   const progressPercent = Math.min(100, Math.round((subtotalPaise / FREE_SHIPPING_THRESHOLD) * 100));
 
@@ -140,8 +141,9 @@ export function CartSheet() {
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="grid size-7 place-items-center text-xs font-bold text-ink hover:bg-surface"
+                          className="grid size-7 place-items-center text-xs font-bold text-ink hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed"
                           disabled={item.quantity >= item.maxStock}
+                          title={item.quantity >= item.maxStock ? "Maximum available stock reached" : "Increase quantity"}
                           aria-label="Increase quantity"
                         >
                           +
@@ -200,7 +202,7 @@ export function CartSheet() {
               </div>
               <div className="flex justify-between border-t border-line pt-2 text-sm font-bold text-ink">
                 <span>Estimated Total (Incl. GST)</span>
-                <span>{formatPaise(subtotalPaise + gstPaise)}</span>
+                <span>{formatPaise(subtotalPaise + gstPaise + shippingPaise)}</span>
               </div>
             </div>
 

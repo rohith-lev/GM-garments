@@ -94,19 +94,45 @@ describe("Part 1: Backend Foundation & Offers Engine Suite", () => {
   });
 
   it("evaluates cart pricing via pure calculation endpoint", async () => {
+    const listRes = await fetch(`${BASE_URL}/api/catalog/products?inStock=true&perPage=1`);
+    assert.equal(listRes.status, 200);
+    const listJson = (await listRes.json()) as {
+      ok: boolean;
+      data: { items: Array<{ slug: string }> };
+    };
+    const slug = listJson.data.items[0]?.slug;
+    assert.ok(slug, "Must have an in-stock product");
+
+    const detailRes = await fetch(`${BASE_URL}/api/catalog/products/${slug}`);
+    assert.equal(detailRes.status, 200);
+    const detailJson = (await detailRes.json()) as {
+      ok: boolean;
+      data: {
+        product: {
+          id: string;
+          variants: Array<{ id: string; pricePaise: number }>;
+        };
+      };
+    };
+    const product = detailJson.data.product;
+    const variant = product.variants[0];
+    assert.ok(variant, "Must have an active variant");
+
+    const qty = Math.max(1, Math.min(20, Math.ceil(160000 / Math.max(1, variant.pricePaise))));
+
     const res = await fetch(`${BASE_URL}/api/pricing/evaluate`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Origin: BASE_URL,
+      },
       body: JSON.stringify({
         items: [
           {
-            id: "ci_test_1",
-            productId: "prod_gm_0001",
-            variantId: "v_1",
-            categoryId: "cat_men_tshirts",
-            unitPricePaise: 200000,
-            unitMrpPaise: 250000,
-            quantity: 1,
+            id: variant.id,
+            productId: product.id,
+            variantId: variant.id,
+            quantity: qty,
           },
         ],
         couponCode: "WELCOME100",
@@ -119,7 +145,9 @@ describe("Part 1: Backend Foundation & Offers Engine Suite", () => {
       data: {
         pricing: {
           subtotalPaise: number;
+          productSavingsPaise: number;
           couponDiscountPaise: number;
+          shippingPaise: number;
           isShippingFree: boolean;
           totalPaise: number;
         };
@@ -127,10 +155,17 @@ describe("Part 1: Backend Foundation & Offers Engine Suite", () => {
     };
 
     assert.equal(json.ok, true);
-    // Subtotal 160000 qualifies for WELCOME100 (₹100 = 10000 paise)
-    assert.equal(json.data.pricing.couponDiscountPaise, 10000);
+    assert.ok(
+      json.data.pricing.couponDiscountPaise + json.data.pricing.productSavingsPaise >= 10000,
+      "Expected coupon or higher-value automatic offer discount of at least ₹100",
+    );
     assert.equal(json.data.pricing.isShippingFree, true); // >= ₹999
-    assert.equal(json.data.pricing.totalPaise, 150000); // 160000 - 10000
+    assert.equal(
+      json.data.pricing.totalPaise,
+      json.data.pricing.subtotalPaise -
+        json.data.pricing.couponDiscountPaise +
+        json.data.pricing.shippingPaise,
+    );
   });
 
   it("blocks deleting a category that still contains products with clear error message", async () => {

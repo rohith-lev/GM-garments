@@ -21,12 +21,18 @@ const envSchema = z.object({
   OTP_WEBHOOK_SECRET: z.string().optional(),
   FAST2SMS_API_KEY: z.string().optional(),
   ALLOW_DESIGN_SYSTEM: booleanFromEnv,
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   CLOUDINARY_UPLOAD_FOLDER: z.string().default("gm-garments"),
+  POS_ORIGIN: z.string().trim().optional().or(z.literal("")),
+  POS_TOKEN_SECRET: z.string().min(32).optional().or(z.literal("")),
 }).superRefine((value, ctx) => {
   if (value.NODE_ENV !== "production") return;
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
 
   const url = new URL(value.NEXT_PUBLIC_APP_URL);
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
@@ -35,6 +41,35 @@ const envSchema = z.object({
       code: "custom",
       path: ["NEXT_PUBLIC_APP_URL"],
       message: "NEXT_PUBLIC_APP_URL must use HTTPS in production.",
+    });
+  }
+
+  if (value.OTP_DEV_MODE) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["OTP_DEV_MODE"],
+      message: "OTP_DEV_MODE cannot be enabled in production.",
+    });
+  }
+  if (value.PAUSE_OTP_SMS) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["PAUSE_OTP_SMS"],
+      message: "PAUSE_OTP_SMS cannot be enabled in production.",
+    });
+  }
+  if (value.ALLOW_DESIGN_SYSTEM) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["ALLOW_DESIGN_SYSTEM"],
+      message: "ALLOW_DESIGN_SYSTEM cannot be enabled in production.",
+    });
+  }
+  if (!value.PAUSE_RAZORPAY && (!value.RAZORPAY_KEY_ID?.trim() || !value.RAZORPAY_KEY_SECRET?.trim())) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["RAZORPAY_KEY_SECRET"],
+      message: "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are required when PAUSE_RAZORPAY is false.",
     });
   }
 });
@@ -50,7 +85,8 @@ export const env = parsed.data;
 export const isProduction = env.NODE_ENV === "production";
 export const isDevelopment = env.NODE_ENV === "development";
 export const appUrl = new URL(env.NEXT_PUBLIC_APP_URL);
-export const isDesignSystemEnabled = !isProduction || env.ALLOW_DESIGN_SYSTEM;
+export const isLocalAppUrl = appUrl.hostname === "localhost" || appUrl.hostname === "127.0.0.1";
+export const isDesignSystemEnabled = !isProduction;
 
 export const cloudinaryConfig = {
   cloudName: env.CLOUDINARY_CLOUD_NAME?.trim() || null,

@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { getCustomerSession } from "@/lib/auth/session";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { requestMeta } from "@/lib/security/request-meta";
@@ -20,13 +21,11 @@ export async function POST(request: NextRequest) {
     assertSameOrigin(request);
 
     const meta = requestMeta(request);
-    if (meta.ip) {
-      await consumeRateLimit({
-        key: `coupon:validate:${meta.ipHash ?? meta.ip}`,
-        limit: 15,
-        windowSeconds: 60,
-      });
-    }
+    await consumeRateLimit({
+      key: `coupon:validate:${meta.rateLimitKey}`,
+      limit: 15,
+      windowSeconds: 60,
+    });
 
     const body = await readJson(request);
     const parsed = validateCouponSchema.safeParse(body);
@@ -51,6 +50,24 @@ export async function POST(request: NextRequest) {
 
     if (coupon.maxUses != null && coupon.usedCount >= coupon.maxUses) {
       throw new AppError(400, "COUPON_EXHAUSTED", `Coupon "${coupon.code}" has reached its maximum usage limit.`);
+    }
+
+    const session = await getCustomerSession();
+    if (coupon.maxUsesPerUser != null && session?.user) {
+      const userRedemptions = await prisma.order.count({
+        where: {
+          userId: session.user.id,
+          couponCode: coupon.code,
+          status: { notIn: ["CANCELLED", "PAYMENT_FAILED", "EXPIRED", "PENDING_PAYMENT"] },
+        },
+      });
+      if (userRedemptions >= coupon.maxUsesPerUser) {
+        throw new AppError(
+          400,
+          "COUPON_USER_LIMIT",
+          `You have already used coupon "${coupon.code}" the maximum allowed times.`,
+        );
+      }
     }
 
     if (coupon.minCartPaise && subtotalPaise < coupon.minCartPaise) {

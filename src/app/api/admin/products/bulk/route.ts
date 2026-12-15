@@ -55,7 +55,11 @@ export async function POST(request: NextRequest) {
 
     if (action === "publish") {
       const res = await prisma.product.updateMany({
-        where: { id: { in: productIds } },
+        where: {
+          id: { in: productIds },
+          isDeleted: false,
+          variants: { some: { isActive: true, isDeleted: false } },
+        },
         data: { status: "PUBLISHED", publishedAt: new Date() },
       });
       affectedCount = res.count;

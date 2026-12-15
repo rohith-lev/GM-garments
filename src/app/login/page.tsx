@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 
-import { ClientRedirect } from "@/components/auth/client-redirect";
 import { CustomerLoginForm } from "@/components/auth/customer-login-form";
 import { Wordmark } from "@/components/layout/wordmark";
 import { getCustomerSession } from "@/lib/auth/session";
+import { sanitizeRelativeRedirect } from "@/lib/security/redirect";
 
 export const metadata: Metadata = {
   title: "Login",
   description: "Sign in to your GM Garments account with a one-time code.",
+  robots: { index: false, follow: false },
 };
 
 export default async function LoginPage({
@@ -19,13 +21,10 @@ export default async function LoginPage({
 }) {
   const session = await getCustomerSession();
   const params = await searchParams;
-  const next =
-    params.next?.startsWith("/") && !params.next.startsWith("//") && !params.next.startsWith("/\\")
-      ? params.next
-      : "/account";
+  const next = sanitizeRelativeRedirect(params.next, "/account");
 
   if (session) {
-    return <ClientRedirect to={next} />;
+    redirect(next);
   }
 
   return (
@@ -51,8 +50,8 @@ export default async function LoginPage({
             Sign in without another password.
           </h1>
           <p className="mt-3 text-sm leading-6 text-white/70">
-            Use your mobile number or email. We will send a short verification code, then keep your
-            addresses, orders and wishlist in one place.
+            Use your 10-digit Indian mobile number. We will send a short one-time code, then keep
+            your addresses and orders in one place.
           </p>
           <div className="mt-8 space-y-4 border-t border-gold/20 pt-6">
             <div className="flex gap-3">
@@ -72,7 +71,7 @@ export default async function LoginPage({
         <section className="mx-auto w-full max-w-md rounded-card border border-line bg-surface p-5 md:p-8">
           <h1 className="text-2xl font-bold text-ink">Sign in or create an account</h1>
           <p className="mt-1 text-sm leading-5 text-muted">
-            Enter your phone number or email to receive a one-time code.
+            Enter your 10-digit Indian mobile number to receive a one-time code.
           </p>
           <div className="mt-6">
             <CustomerLoginForm next={next} />

@@ -75,20 +75,31 @@ export function SmsCampaignsClient({
   storeUrl: string;
 }) {
   const { toast } = useToast();
-  const [linkBaseUrl, setLinkBaseUrl] = React.useState(storeUrl.replace(/\/+$/, ""));
+  const initialCleanUrl = storeUrl.replace(/\/+$/, "");
+  const [linkBaseUrl, setLinkBaseUrl] = React.useState(initialCleanUrl);
 
-  React.useEffect(() => {
-    if (typeof window !== "undefined" && !window.location.hostname.includes("localhost") && window.location.hostname !== "127.0.0.1") {
-      setLinkBaseUrl(window.location.origin.replace(/\/+$/, ""));
-    }
-  }, []);
-
-  const cleanStoreUrl = linkBaseUrl.trim().replace(/\/+$/, "") || storeUrl.replace(/\/+$/, "");
+  const cleanStoreUrl = linkBaseUrl.trim().replace(/\/+$/, "") || initialCleanUrl;
 
   const [title, setTitle] = React.useState("Fresh Tirupur Arrivals");
   const [message, setMessage] = React.useState(
-    `Hi {name}, fresh Tirupur styles just landed at GM Garments!\n\nExplore our latest collection: ${cleanStoreUrl}/products`,
+    `Hi {name}, fresh Tirupur styles just landed at GM Garments!\n\nExplore our latest collection: ${initialCleanUrl}/products`,
   );
+
+  React.useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      !window.location.hostname.includes("localhost") &&
+      window.location.hostname !== "127.0.0.1"
+    ) {
+      const originUrl = window.location.origin.replace(/\/+$/, "");
+      setLinkBaseUrl(originUrl);
+      setMessage((prev) =>
+        prev.includes(`${initialCleanUrl}/products`)
+          ? prev.replace(`${initialCleanUrl}/products`, `${originUrl}/products`)
+          : prev,
+      );
+    }
+  }, [initialCleanUrl]);
   const [audienceType, setAudienceType] = React.useState<AudienceType>("all");
   const [minOrders, setMinOrders] = React.useState<number>(2);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());

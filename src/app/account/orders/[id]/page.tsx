@@ -74,8 +74,11 @@ function getStepIndex(status: OrderStatus): number {
     case "CANCELLED":
     case "REFUNDED":
       return -2;
+    case "PAYMENT_FAILED":
+    case "EXPIRED":
+    case "PENDING_PAYMENT":
     default:
-      return 0;
+      return -1;
   }
 }
 
@@ -103,8 +106,7 @@ export default async function CustomerOrderTrackingPage({ params }: Props) {
   const user = session.user;
   const isOwner =
     order.userId === user.id ||
-    (user.phone && (order.phone === user.phone || order.phone === user.phone.replace("+91", ""))) ||
-    (user.email && order.email.toLowerCase() === user.email.toLowerCase());
+    (user.phone && (order.phone === user.phone || order.phone === user.phone.replace("+91", "")));
 
   if (!isOwner) {
     return <ClientRedirect to="/account" />;
@@ -172,9 +174,30 @@ export default async function CustomerOrderTrackingPage({ params }: Props) {
             <p className="text-xl sm:text-2xl font-black text-[#111827] tabular-nums">
               {formatPaise(order.totalPaise)}
             </p>
-            <p className="text-xs text-emerald-700 font-bold flex items-center justify-end gap-1">
+            <p
+              className={cn(
+                "text-xs font-bold flex items-center justify-end gap-1",
+                ["PAYMENT_FAILED", "EXPIRED", "PENDING_PAYMENT"].includes(order.status)
+                  ? "text-amber-700"
+                  : "text-emerald-700",
+              )}
+            >
               <ShieldCheck className="size-3.5" />
-              <span>Prepaid via Razorpay</span>
+              <span>
+                {order.status === "PAYMENT_FAILED"
+                  ? "Payment Failed"
+                  : order.status === "EXPIRED"
+                    ? "Payment Expired"
+                    : order.status === "PENDING_PAYMENT"
+                      ? "Payment Pending"
+                      : order.status === "CANCELLED"
+                        ? "Order Cancelled"
+                        : order.status === "REFUNDED"
+                          ? "Order Refunded"
+                          : order.channel === "POS"
+                            ? "Paid at Store POS"
+                            : "Prepaid via Razorpay"}
+              </span>
             </p>
           </div>
         </div>
@@ -185,7 +208,9 @@ export default async function CustomerOrderTrackingPage({ params }: Props) {
         <div className="rounded-2xl border border-red-200 bg-red-50 p-5 sm:p-6 text-red-900 space-y-2">
           <div className="flex items-center gap-2">
             <AlertCircle className="size-5 text-red-600 shrink-0" />
-            <h2 className="text-base font-bold">This Order was Cancelled</h2>
+            <h2 className="text-base font-bold">
+              {order.status === "REFUNDED" ? "This Order was Refunded" : "This Order was Cancelled"}
+            </h2>
           </div>
           <p className="text-xs sm:text-sm text-red-700">
             {order.cancelReason || "Order was cancelled as per customer request or operational verification."}
@@ -245,14 +270,14 @@ export default async function CustomerOrderTrackingPage({ params }: Props) {
                     <div
                       className={cn(
                         "relative z-10 size-8 sm:size-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 transition-all shadow-xs",
-                        isPassed
-                          ? "bg-emerald-600 text-white shadow-emerald-200"
-                          : isCurrent
+                        isCurrent
                           ? "bg-amber-500 text-white ring-4 ring-amber-100"
+                          : isPassed
+                          ? "bg-emerald-600 text-white shadow-emerald-200"
                           : "bg-white border-2 border-[#D1D5DB] text-[#9CA3AF]"
                       )}
                     >
-                      {isPassed ? (
+                      {isPassed && !isCurrent ? (
                         <CheckCircle2 className="size-4" />
                       ) : (
                         <span>{idx + 1}</span>
@@ -325,7 +350,7 @@ export default async function CustomerOrderTrackingPage({ params }: Props) {
                 </div>
               </div>
 
-              {order.trackingUrl ? (
+              {order.trackingUrl && /^https?:\/\//i.test(order.trackingUrl) ? (
                 <a
                   href={order.trackingUrl}
                   target="_blank"
@@ -500,7 +525,16 @@ export default async function CustomerOrderTrackingPage({ params }: Props) {
 
             <div className="pt-2 border-t border-[#F3F4F6] flex items-center gap-2 text-[11px] text-[#6B7280]">
               <CreditCard className="size-3.5 text-emerald-600" />
-              <span>Payment Mode: Online (Razorpay)</span>
+              <span>
+                Payment Mode:{" "}
+                {order.status === "REFUNDED"
+                  ? "Refunded"
+                  : order.status === "CANCELLED"
+                    ? "Cancelled"
+                    : order.channel === "POS"
+                      ? "In-Store POS"
+                      : "Online (Razorpay)"}
+              </span>
             </div>
           </div>
         </div>

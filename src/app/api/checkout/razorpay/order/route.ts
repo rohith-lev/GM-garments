@@ -1,7 +1,12 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { createRazorpayOrder, RAZORPAY_KEY_ID } from "@/lib/payment/razorpay";
+import { env } from "@/lib/env";
+import {
+  createRazorpayOrder,
+  getRazorpayKeyId,
+  verifyOrderAccessToken,
+} from "@/lib/payment/razorpay";
 import { getCustomerSession } from "@/lib/auth/session";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
@@ -14,6 +19,7 @@ export const dynamic = "force-dynamic";
 
 const createOrderSchema = z.object({
   orderId: z.string().trim().min(1),
+  orderAccessToken: z.string().trim().min(16).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -21,13 +27,11 @@ export async function POST(request: NextRequest) {
     assertSameOrigin(request);
 
     const meta = requestMeta(request);
-    if (meta.ip) {
-      await consumeRateLimit({
-        key: `rzp:order:create:${meta.ipHash ?? meta.ip}`,
-        limit: 15,
-        windowSeconds: 60,
-      });
-    }
+    await consumeRateLimit({
+      key: `rzp:order:create:${meta.rateLimitKey}`,
+      limit: 15,
+      windowSeconds: 60,
+    });
 
     const body = await readJson(request);
     const parsed = createOrderSchema.safeParse(body);
@@ -35,12 +39,11 @@ export async function POST(request: NextRequest) {
 
     const order = await prisma.order.findUnique({
       where: { id: parsed.data.orderId },
-      include: { user: true },
+      include: { user: true, payments: true },
     });
 
     if (!order) throw new NotFoundError("Order not found.");
 
-    // Guard: Prevent overwriting payments or initiating checkout on orders already processed
     if (order.status !== "PENDING_PAYMENT") {
       throw new AppError(
         400,
@@ -49,17 +52,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Ownership check: If authenticated, verify user owns this order
-    const session = await getCustomerSession();
-    if (session?.user) {
-      const isOwner =
-        order.userId === session.user.id ||
-        (session.user.phone && (order.phone === session.user.phone || order.phone === session.user.phone.replace("+91", ""))) ||
-        (session.user.email && order.email?.toLowerCase() === session.user.email.toLowerCase());
+    if (order.reservedUntil && order.reservedUntil.getTime() <= Date.now()) {
+      throw new AppError(
+        409,
+        "ORDER_EXPIRED",
+        "Your payment window has expired. Please place the order again to reserve stock.",
+      );
+    }
 
-      if (!isOwner) {
+    const session = await getCustomerSession();
+    const hasValidAccessToken = verifyOrderAccessToken(
+      order.id,
+      order.number,
+      parsed.data.orderAccessToken,
+    );
+
+    if (session?.user) {
+      const isOwner = order.userId === session.user.id;
+      if (!isOwner && !hasValidAccessToken) {
         throw new ForbiddenError("You do not have permission to access or pay for this order.");
       }
+    } else if (!hasValidAccessToken) {
+      throw new ForbiddenError("Order authorization token is required to initiate payment.");
     }
 
     const rzpOrder = await createRazorpayOrder({
@@ -73,23 +87,50 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Update payment record with razorpay order ID
-    await prisma.payment.updateMany({
-      where: { orderId: order.id },
-      data: { providerOrderId: rzpOrder.id },
-    });
+    const placeholderPayment = order.payments.find(
+      (p) => p.status === "CREATED" && p.providerOrderId.startsWith("pending_"),
+    );
+    const claimedPlaceholder = placeholderPayment
+      ? await prisma.payment.updateMany({
+          where: {
+            id: placeholderPayment.id,
+            providerOrderId: { startsWith: "pending_" },
+          },
+          data: { providerOrderId: rzpOrder.id },
+        })
+      : { count: 0 };
+
+    if (claimedPlaceholder.count === 0) {
+      await prisma.payment.create({
+        data: {
+          orderId: order.id,
+          provider: "RAZORPAY",
+          providerOrderId: rzpOrder.id,
+          amountPaise: order.totalPaise,
+          currency: "INR",
+          status: "CREATED",
+        },
+      });
+    }
+
+    const shippingName =
+      typeof order.shippingAddress === "object" &&
+      order.shippingAddress !== null &&
+      "name" in order.shippingAddress
+        ? String((order.shippingAddress as { name?: unknown }).name ?? "")
+        : "";
 
     return apiSuccess({
-      keyId: RAZORPAY_KEY_ID,
+      keyId: getRazorpayKeyId(),
       razorpayOrderId: rzpOrder.id,
       amount: rzpOrder.amount,
       currency: rzpOrder.currency,
       orderNumber: order.number,
-      paused: process.env.PAUSE_RAZORPAY === "true",
+      paused: env.PAUSE_RAZORPAY,
       simulated: rzpOrder.id.startsWith("order_rzp_"),
       ...(session?.user
         ? {
-            customerName: (order.shippingAddress as any)?.name || order.user.name,
+            customerName: shippingName || order.user.name,
             customerEmail: order.email,
             customerPhone: order.phone,
           }

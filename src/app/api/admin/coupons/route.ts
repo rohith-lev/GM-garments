@@ -4,6 +4,7 @@ import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { couponCreateSchema } from "@/lib/validation/offers";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
+import { parsePagination } from "@/lib/utils/pagination";
 import { writeAuditLog } from "@/lib/admin/audit";
 
 export const runtime = "nodejs";
@@ -13,8 +14,7 @@ export async function GET(request: NextRequest) {
   try {
     await requireAdminActor(request, "offers.view");
     const { searchParams } = request.nextUrl;
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const perPage = Math.min(100, Math.max(1, parseInt(searchParams.get("perPage") || "20", 10)));
+    const { page, perPage } = parsePagination(searchParams, { defaultPerPage: 20 });
     const q = searchParams.get("q")?.trim();
 
     const where: any = {};

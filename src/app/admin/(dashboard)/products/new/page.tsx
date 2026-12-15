@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
+import { requireAdminPage } from "@/lib/auth/session";
 import { ProductForm } from "@/components/admin/product-form";
 
 export const metadata: Metadata = {
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function NewProductPage() {
+  await requireAdminPage("catalog.manage");
   const [categories, brands] = await Promise.all([
     prisma.category.findMany({
       where: { isDeleted: false },

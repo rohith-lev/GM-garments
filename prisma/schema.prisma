@@ -83,6 +83,10 @@ enum OrderStatus {
 
 enum PaymentProvider {
   RAZORPAY
+  CASH
+  UPI
+  CARD
+  SPLIT
 }
 
 enum PaymentStatus {
@@ -114,9 +118,15 @@ enum StockMovementType {
   ORDER_RESERVED
   ORDER_RELEASED
   SALE
+  POS_SALE
   RETURN
   ADJUSTMENT
   IMPORT
+}
+
+enum SalesChannel {
+  WEB
+  POS
 }
 
 enum ReviewStatus {
@@ -163,6 +173,7 @@ model User {
   email           String?   @unique
   phone           String?   @unique
   passwordHash    String?
+  overridePinHash String?
   role            Role      @default(CUSTOMER)
   isActive        Boolean   @default(true)
   emailVerifiedAt DateTime?
@@ -183,6 +194,7 @@ model User {
   auditLogs         AuditLog[]
   statusChanges     OrderStatusHistory[] @relation("OrderStatusChanger")
   initiatedRefunds  Refund[]            @relation("RefundInitiator")
+  billedOrders      Order[]             @relation("OrderBiller")
   notifications     Notification[]
   returnRequests    ReturnRequest[]
 
@@ -346,17 +358,21 @@ model ProductVariant {
   id         String   @id @default(cuid())
   productId  String
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  sku        String   @unique
-  size       String?
-  sizeOrder  Int      @default(0)
-  colorName  String?
-  colorHex   String?
-  pricePaise Int
-  mrpPaise   Int
-  isActive   Boolean  @default(true)
-  isDeleted  Boolean  @default(false)
-  position   Int      @default(0)
-  weightGrams Int?
+  sku          String        @unique
+  barcode      String?       @unique
+  size         String?
+  sizeOrder    Int           @default(0)
+  colorName    String?
+  colorHex     String?
+  pricePaise   Int
+  mrpPaise     Int
+  isActive     Boolean       @default(true)
+  isDeleted    Boolean       @default(false)
+  position     Int           @default(0)
+  weightGrams  Int?
+  rackLocation String?
+  sectionId    String?
+  section      StoreSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -370,6 +386,7 @@ model ProductVariant {
 
   @@index([productId, isActive, position])
   @@index([pricePaise])
+  @@index([sectionId])
 }
 
 model ProductImage {
@@ -510,15 +527,25 @@ model Order {
   id              String      @id @default(cuid())
   number          String      @unique
   userId          String
-  user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  status          OrderStatus @default(PENDING_PAYMENT)
-  currency        String      @default("INR")
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  channel         SalesChannel  @default(WEB)
+  sectionId       String?
+  section         StoreSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  terminalId      String?
+  terminal        StoreTerminal? @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  billedById      String?
+  billedBy        User?         @relation("OrderBiller", fields: [billedById], references: [id], onDelete: SetNull)
+  status          OrderStatus   @default(PENDING_PAYMENT)
+  currency        String        @default("INR")
   mrpTotalPaise   Int
   subtotalPaise   Int
-  itemDiscountPaise Int       @default(0)
-  couponDiscountPaise Int     @default(0)
-  shippingPaise   Int         @default(0)
-  taxPaise        Int         @default(0)
+  itemDiscountPaise Int         @default(0)
+  couponDiscountPaise Int       @default(0)
+  shippingPaise   Int           @default(0)
+  taxPaise        Int           @default(0)
+  cgstPaise       Int           @default(0)
+  sgstPaise       Int           @default(0)
+  igstPaise       Int           @default(0)
   totalPaise      Int
   couponCode      String?
   email           String
@@ -554,6 +581,9 @@ model Order {
   @@index([status, createdAt])
   @@index([createdAt])
   @@index([reservedUntil, status])
+  @@index([channel, createdAt])
+  @@index([billedById, createdAt])
+  @@index([sectionId, createdAt])
 }
 
 model OrderItem {
@@ -1009,4 +1039,36 @@ model RateLimitBucket {
   expiresAt   DateTime
 
   @@index([expiresAt])
+}
+
+model StoreSection {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  floor     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  terminals StoreTerminal[]
+  variants  ProductVariant[]
+  orders    Order[]
+
+  @@index([isActive, name])
+}
+
+model StoreTerminal {
+  id               String        @id @default(cuid())
+  name             String
+  code             String        @unique
+  defaultSectionId String?
+  defaultSection   StoreSection? @relation(fields: [defaultSectionId], references: [id], onDelete: SetNull)
+  invoicePrefix    String        @default("POS")
+  isActive         Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  orders Order[]
+
+  @@index([isActive, code])
 }

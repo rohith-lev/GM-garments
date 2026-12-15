@@ -1,18 +1,19 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { recalculateProductMetrics } from "@/lib/catalog/aggregates";
 import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
 import { writeAuditLog } from "@/lib/admin/audit";
-import { NotFoundError } from "@/lib/utils/errors";
+import { AppError, NotFoundError } from "@/lib/utils/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const updateInventorySchema = z.object({
   variantId: z.string().trim().min(1, "Variant ID is required"),
-  quantity: z.number().int(),
+  quantity: z.number().int().min(-100000).max(100000),
   mode: z.enum(["INCREMENT", "SET"]).default("SET"),
   lowStockThreshold: z.number().int().min(0).max(1000).optional(),
   note: z.string().trim().max(500).optional(),
@@ -23,32 +24,30 @@ export async function GET(request: NextRequest) {
     await requireAdminActor(request, "inventory.manage");
     const { searchParams } = request.nextUrl;
 
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const perPage = Math.min(100, Math.max(1, parseInt(searchParams.get("perPage") || "25", 10)));
+    const rawPage = Number.parseInt(searchParams.get("page") || "1", 10);
+    const rawPerPage = Number.parseInt(searchParams.get("perPage") || "25", 10);
+    const page = Number.isFinite(rawPage) ? Math.max(1, rawPage) : 1;
+    const perPage = Number.isFinite(rawPerPage) ? Math.min(100, Math.max(1, rawPerPage)) : 25;
     const q = searchParams.get("q")?.trim();
     const categoryId = searchParams.get("categoryId")?.trim();
     const status = searchParams.get("status"); // ALL, LOW_STOCK, OUT_OF_STOCK, HEALTHY
 
-    const where: any = {};
+    const baseVariantFilter = {
+      isDeleted: false,
+      product: { isDeleted: false, ...(categoryId ? { categoryId } : {}) },
+      ...(q
+        ? {
+            OR: [
+              { sku: { contains: q, mode: "insensitive" as const } },
+              { product: { name: { contains: q, mode: "insensitive" as const } } },
+            ],
+          }
+        : {}),
+    };
 
-    if (q) {
-      where.variant = {
-        OR: [
-          { sku: { contains: q, mode: "insensitive" } },
-          { product: { name: { contains: q, mode: "insensitive" } } },
-        ],
-      };
-    }
-
-    if (categoryId) {
-      where.variant = {
-        ...(where.variant || {}),
-        product: {
-          ...(where.variant?.product || {}),
-          categoryId,
-        },
-      };
-    }
+    const where: Record<string, unknown> = {
+      variant: baseVariantFilter,
+    };
 
     if (status === "OUT_OF_STOCK") {
       where.onHand = 0;
@@ -57,6 +56,10 @@ export async function GET(request: NextRequest) {
     } else if (status === "HEALTHY") {
       where.onHand = { gt: 10 };
     }
+
+    const activeWhere = {
+      variant: { isDeleted: false, product: { isDeleted: false } },
+    };
 
     // Parallel fetch for stats, categories, and paginated records
     const [
@@ -68,9 +71,9 @@ export async function GET(request: NextRequest) {
       categories,
     ] = await Promise.all([
       prisma.inventory.count({ where }),
-      prisma.inventory.aggregate({ _sum: { onHand: true } }),
-      prisma.inventory.count({ where: { onHand: 0 } }),
-      prisma.inventory.count({ where: { onHand: { gt: 0, lte: 10 } } }),
+      prisma.inventory.aggregate({ where: activeWhere, _sum: { onHand: true } }),
+      prisma.inventory.count({ where: { ...activeWhere, onHand: 0 } }),
+      prisma.inventory.count({ where: { ...activeWhere, onHand: { gt: 0, lte: 10 } } }),
       prisma.inventory.findMany({
         where,
         include: {
@@ -169,18 +172,42 @@ export async function POST(request: NextRequest) {
 
     const { variantId, quantity, mode, lowStockThreshold, note } = parsed.data;
 
-    const variant = await prisma.productVariant.findUnique({
-      where: { id: variantId },
-      include: { inventory: true },
-    });
+    if (mode === "SET" && quantity < 0) {
+      throw new AppError(400, "INVALID_STOCK_QUANTITY", "Stock quantity cannot be negative.");
+    }
 
-    if (!variant) throw new NotFoundError("Variant not found.");
+    const txResult = await prisma.$transaction(async (tx) => {
+      const variant = await tx.productVariant.findFirst({
+        where: { id: variantId, isDeleted: false, product: { isDeleted: false } },
+        include: { inventory: true },
+      });
 
-    const currentOnHand = variant.inventory?.onHand ?? 0;
-    const nextOnHand = mode === "SET" ? Math.max(0, quantity) : Math.max(0, currentOnHand + quantity);
-    const delta = nextOnHand - currentOnHand;
+      if (!variant) throw new NotFoundError("Variant not found.");
 
-    const updated = await prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<
+        Array<{ onHand: number; reserved: number; lowStockThreshold: number }>
+      >`
+        SELECT "onHand", "reserved", "lowStockThreshold"
+        FROM "Inventory"
+        WHERE "variantId" = ${variantId}
+        FOR UPDATE
+      `;
+
+      const currentOnHand = lockedRows[0]?.onHand ?? variant.inventory?.onHand ?? 0;
+      const reserved = lockedRows[0]?.reserved ?? variant.inventory?.reserved ?? 0;
+      const nextOnHand =
+        mode === "SET" ? quantity : Math.max(0, currentOnHand + quantity);
+
+      if (nextOnHand < reserved) {
+        throw new AppError(
+          409,
+          "BELOW_RESERVED_STOCK",
+          `Cannot reduce stock to ${nextOnHand} because ${reserved} unit(s) are currently reserved by active orders.`,
+        );
+      }
+
+      const delta = nextOnHand - currentOnHand;
+
       // 1. Update or create inventory
       const inv = await tx.inventory.upsert({
         where: { variantId },
@@ -195,35 +222,23 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // 2. Log movement if there was a quantity change
+      // 2. Log movement if there was a quantity change (signed delta)
       if (delta !== 0) {
         await tx.stockMovement.create({
           data: {
             variantId,
             type: delta > 0 ? "PURCHASE" : "ADJUSTMENT",
-            quantity: Math.abs(delta),
+            quantity: delta,
             note: note || `Manual ${mode === "SET" ? "set" : "adjustment"} by admin ${actor.id}`,
             actorId: actor.id,
           },
         });
       }
 
-      // 3. Recalculate Product total stock and inStock status
-      const allVariants = await tx.inventory.findMany({
-        where: { variant: { productId: variant.productId } },
-        select: { onHand: true },
-      });
-      const totalStock = allVariants.reduce((sum, v) => sum + v.onHand, 0);
+      // 3. Recalculate Product total stock and inStock status consistently
+      await recalculateProductMetrics(variant.productId, tx);
 
-      await tx.product.update({
-        where: { id: variant.productId },
-        data: {
-          totalStock,
-          inStock: totalStock > 0,
-        },
-      });
-
-      return inv;
+      return { inv, currentOnHand, nextOnHand, delta };
     });
 
     await writeAuditLog({
@@ -231,11 +246,13 @@ export async function POST(request: NextRequest) {
       action: "inventory.adjust" as any,
       entityType: "ProductVariant",
       entityId: variantId,
-      before: { onHand: currentOnHand } as any,
-      after: { onHand: nextOnHand, delta, mode, note } as any,
+      before: { onHand: txResult.currentOnHand } as any,
+      after: { onHand: txResult.nextOnHand, delta: txResult.delta, mode, note } as any,
       ipHash: actor.ipHash,
       userAgent: actor.userAgent,
     });
+
+    const updated = txResult.inv;
 
     return apiSuccess({
       variantId,

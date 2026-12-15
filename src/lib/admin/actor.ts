@@ -2,10 +2,12 @@ import "server-only";
 
 import { requireAdmin } from "@/lib/auth/session";
 import type { Permission } from "@/lib/auth/permissions";
+import type { Role } from "@prisma/client";
 import { requestMeta } from "@/lib/security/request-meta";
 
 export type AdminActor = {
   id: string;
+  role: Role;
   ipHash: string | null;
   userAgent: string | null;
 };
@@ -19,6 +21,7 @@ export async function requireAdminActor(
 
   return {
     id: session.user.id,
+    role: session.user.role,
     ipHash: meta.ipHash,
     userAgent: meta.userAgent,
   };

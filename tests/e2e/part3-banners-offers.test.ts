@@ -27,20 +27,58 @@ describe("Part 3, 4 & 5 E2E: Banners, Offers, Checkout & Razorpay", () => {
   });
 
   it("POST /api/orders places a new order with PENDING_PAYMENT status", async () => {
+    const productsRes = await fetch(`${BASE_URL}/api/catalog/products?inStock=true&perPage=5`);
+    assert.equal(productsRes.status, 200);
+    const productsJson = (await productsRes.json()) as {
+      ok: boolean;
+      data: { items: Array<{ slug: string; name: string }> };
+    };
+    type ChosenProduct = {
+      id: string;
+      name: string;
+      brand: { name: string } | null;
+      variants: Array<{
+        id: string;
+        sku: string;
+        size: string | null;
+        colorName: string | null;
+        pricePaise: number;
+        mrpPaise: number;
+        availableQuantity: number;
+      }>;
+    };
+    let picked: { product: ChosenProduct; variant: ChosenProduct["variants"][number] } | null = null;
+
+    for (const item of productsJson.data.items) {
+      const detailRes = await fetch(`${BASE_URL}/api/catalog/products/${item.slug}`);
+      if (!detailRes.ok) continue;
+      const detailJson = (await detailRes.json()) as { ok: boolean; data?: { product?: ChosenProduct } };
+      const product = detailJson.data?.product;
+      const v = product?.variants?.find((x) => x.availableQuantity >= 2);
+      if (product && v) {
+        picked = { product, variant: v };
+        break;
+      }
+    }
+    if (!picked) {
+      assert.fail("Must find an in-stock product variant");
+    }
+    const { product: chosenProduct, variant: chosenVariant } = picked;
+
     const orderPayload = {
       items: [
         {
-          id: "seed_var_test_1",
-          productId: "prod_men_round_tee_1",
-          name: "Solid Crew Neck Cotton Tee",
-          brandName: "GM Surplus",
-          sku: "GM-M-TEE-001-M",
-          size: "M",
-          colorName: "Navy Blue",
-          pricePaise: 49900,
-          mrpPaise: 99900,
-          imageUrl: "/products/tee-1.webp",
-          quantity: 2,
+          id: chosenVariant.id,
+          productId: chosenProduct.id,
+          name: chosenProduct.name,
+          brandName: chosenProduct.brand?.name || "GM Surplus",
+          sku: chosenVariant.sku,
+          size: chosenVariant.size,
+          colorName: chosenVariant.colorName,
+          pricePaise: chosenVariant.pricePaise,
+          mrpPaise: chosenVariant.mrpPaise,
+          imageUrl: "/placeholder-product.svg",
+          quantity: 1,
         },
       ],
       shippingAddress: {
@@ -56,7 +94,10 @@ describe("Part 3, 4 & 5 E2E: Banners, Offers, Checkout & Razorpay", () => {
 
     const res = await fetch(`${BASE_URL}/api/orders`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Origin: BASE_URL,
+      },
       body: JSON.stringify(orderPayload),
     });
 
@@ -66,12 +107,19 @@ describe("Part 3, 4 & 5 E2E: Banners, Offers, Checkout & Razorpay", () => {
     assert.ok(json.data.orderId);
     assert.ok(json.data.orderNumber.startsWith("GM-"));
     assert.equal(json.data.status, "PENDING_PAYMENT");
+    assert.ok(json.data.orderAccessToken, "Must return signed orderAccessToken");
 
     // Test Razorpay Order creation for this order
     const rzpRes = await fetch(`${BASE_URL}/api/checkout/razorpay/order`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId: json.data.orderId }),
+      headers: {
+        "Content-Type": "application/json",
+        Origin: BASE_URL,
+      },
+      body: JSON.stringify({
+        orderId: json.data.orderId,
+        orderAccessToken: json.data.orderAccessToken,
+      }),
     });
     assert.equal(rzpRes.status, 200);
     const rzpJson = await rzpRes.json();
@@ -84,12 +132,16 @@ describe("Part 3, 4 & 5 E2E: Banners, Offers, Checkout & Razorpay", () => {
     // Test Razorpay verification with simulation signature
     const verifyRes = await fetch(`${BASE_URL}/api/checkout/razorpay/verify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Origin: BASE_URL,
+      },
       body: JSON.stringify({
         orderId: json.data.orderId,
         razorpayOrderId: rzpJson.data.razorpayOrderId,
         razorpayPaymentId: testPaymentId,
         razorpaySignature: "simulated_success_sig",
+        orderAccessToken: json.data.orderAccessToken,
       }),
     });
     assert.equal(verifyRes.status, 200);

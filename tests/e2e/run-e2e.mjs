@@ -26,10 +26,11 @@ function waitForServer(url, timeoutMs = 20000) {
 }
 
 async function main() {
-  console.log(`--> Starting Next.js app on ${BASE_URL}...`);
-  const server = spawn("pnpm", ["next", "start", "-H", HOST, "-p", String(PORT)], {
+  console.log(`--> Starting Next.js dev server on ${BASE_URL}...`);
+  const { NODE_ENV: _ignoredNodeEnv, ...cleanEnv } = process.env;
+  const server = spawn("pnpm", ["next", "dev", "-H", HOST, "-p", String(PORT)], {
     stdio: "inherit",
-    env: { ...process.env, PORT: String(PORT), NEXT_PUBLIC_APP_URL: BASE_URL },
+    env: { ...cleanEnv, PORT: String(PORT), NEXT_PUBLIC_APP_URL: BASE_URL },
   });
 
   const cleanup = () => {
@@ -43,7 +44,7 @@ async function main() {
   process.on("exit", cleanup);
 
   try {
-    await waitForServer(BASE_URL);
+    await waitForServer(BASE_URL, 45000);
     console.log(`--> Server is live at ${BASE_URL}. Running tests...`);
 
     const testProc = spawn(
@@ -57,6 +58,7 @@ async function main() {
         "tests/e2e/part1-backend.test.ts",
         "tests/e2e/part2-admin-crud.test.ts",
         "tests/e2e/part3-banners-offers.test.ts",
+        "tests/e2e/pos-flow.test.ts",
       ],
       {
         stdio: "inherit",

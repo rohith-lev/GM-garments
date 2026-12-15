@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowLeft, LockKeyhole, Mail, ShieldCheck, Smartphone } 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { sanitizeRelativeRedirect } from "@/lib/security/redirect";
 import type { ApiFailure, ApiSuccess } from "@/lib/utils/api";
 
 type RequestResponse = {
@@ -29,6 +30,13 @@ export function CustomerLoginForm({ next = "/account" }: { next?: string }) {
   const [emailError, setEmailError] = React.useState<string | null>(null);
   const [fieldError, setFieldError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [resendCooldown, setResendCooldown] = React.useState(0);
+
+  React.useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
 
   function validateInputs(): boolean {
     let valid = true;
@@ -97,6 +105,7 @@ export function CustomerLoginForm({ next = "/account" }: { next?: string }) {
       }
 
       setRequested(payload.data);
+      setResendCooldown(30);
       if (payload.data.devCode) {
         setCode(payload.data.devCode);
       }
@@ -134,7 +143,7 @@ export function CustomerLoginForm({ next = "/account" }: { next?: string }) {
       }
 
       toast({ title: "Signed in", variant: "success" });
-      const safeNext = next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/account";
+      const safeNext = sanitizeRelativeRedirect(next, "/account");
       router.push(safeNext);
       router.refresh();
     } catch {
@@ -231,14 +240,37 @@ export function CustomerLoginForm({ next = "/account" }: { next?: string }) {
 
         <button
           type="button"
-          onClick={() => {
-            setRequested(null);
-            setCode("");
+          disabled={loading || resendCooldown > 0}
+          onClick={async () => {
             setError(null);
+            setLoading(true);
+            try {
+              const response = await fetch("/api/auth/otp/request", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  identifier: identifier.trim(),
+                  ...(secondaryEmail.trim() ? { email: secondaryEmail.trim() } : {}),
+                }),
+              });
+              const payload = (await response.json()) as ApiSuccess<RequestResponse> | ApiFailure;
+              if (!response.ok || !payload.ok) {
+                setError(payload.ok ? "Could not resend code." : payload.error.message);
+                return;
+              }
+              setRequested(payload.data);
+              setResendCooldown(30);
+              if (payload.data.devCode) setCode(payload.data.devCode);
+              toast({ title: "New verification code sent", variant: "success" });
+            } catch {
+              setError("Could not reach the server. Please try again.");
+            } finally {
+              setLoading(false);
+            }
           }}
-          className="min-h-11 w-full text-center text-xs font-semibold text-muted hover:text-ink"
+          className="min-h-11 w-full text-center text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
         >
-          Resend code
+          {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
         </button>
       </form>
     );

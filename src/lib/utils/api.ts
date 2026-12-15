@@ -66,9 +66,28 @@ export function handleApiError(error: unknown) {
   return apiFailure(500, "INTERNAL_ERROR", "Something went wrong. Please try again.");
 }
 
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request, maxBytes = 256 * 1024): Promise<unknown> {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds maximum allowed size.");
+    }
+  }
+
+  let rawText: string;
   try {
-    return await request.json();
+    rawText = await request.text();
+  } catch {
+    throw new AppError(400, "INVALID_JSON", "Unable to read request body.");
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+    throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds maximum allowed size.");
+  }
+
+  try {
+    return JSON.parse(rawText);
   } catch {
     throw new AppError(400, "INVALID_JSON", "Request body must be valid JSON.");
   }

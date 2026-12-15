@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { CategoryTreeManager } from "@/components/admin/category-tree-manager";
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminCategoriesPage() {
+  await requireAdminPage("catalog.manage");
   const rawCategories = await prisma.category.findMany({
     where: { isDeleted: false },
     select: {

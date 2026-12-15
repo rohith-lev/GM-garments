@@ -13,12 +13,16 @@ export const permissions = [
   "offers.view",
   "offers.manage",
   "customers.view",
+  "customers.manage",
   "payments.view",
   "reviews.moderate",
   "imports.manage",
   "settings.manage",
   "roles.manage",
   "audit.view",
+  "pos.bill",
+  "pos.discount.override",
+  "sections.manage",
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -32,6 +36,7 @@ const staffPermissions: Permission[] = [
   "products.view",
   "offers.view",
   "reviews.moderate",
+  "pos.bill",
 ];
 
 const managerPermissions: Permission[] = [
@@ -42,8 +47,11 @@ const managerPermissions: Permission[] = [
   "offers.manage",
   "refunds.manage",
   "customers.view",
+  "customers.manage",
   "payments.view",
   "imports.manage",
+  "pos.discount.override",
+  "sections.manage",
 ];
 
 const ownerPermissions: Permission[] = [

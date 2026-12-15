@@ -23,6 +23,7 @@ import { formatPaise } from "@/lib/pricing/money";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import { buildCsvDocument } from "@/lib/utils/csv";
 
 type CategoryOption = { id: string; name: string; slug: string };
 type BrandOption = { id: string; name: string; slug: string };
@@ -36,6 +37,7 @@ type ProductRow = {
   brandName: string | null;
   categoryName: string;
   minPricePaise: number;
+  maxPricePaise?: number;
   maxMrpPaise: number;
   totalStock: number;
   inStock: boolean;
@@ -212,17 +214,17 @@ export function ProductsClientTable({
     const headers = ["ID", "Name", "SKU", "Category", "Brand", "PricePaise", "MRPPaise", "Stock", "Status"];
     const rows = products.map((p) => [
       p.id,
-      `"${p.name.replace(/"/g, '""')}"`,
+      p.name,
       p.sku,
-      `"${p.categoryName}"`,
-      `"${p.brandName || ""}"`,
+      p.categoryName,
+      p.brandName || "",
       p.minPricePaise,
       p.maxMrpPaise,
       p.totalStock,
       p.status,
     ]);
 
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = buildCsvDocument(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -231,6 +233,7 @@ export function ProductsClientTable({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -492,7 +495,11 @@ export function ProductsClientTable({
                     </td>
                     <td className="p-3 font-mono text-[11px] text-muted">{prod.sku}</td>
                     <td className="p-3 text-ink">{prod.categoryName}</td>
-                    <td className="p-3 font-bold text-ink">{formatPaise(prod.minPricePaise)}</td>
+                    <td className="p-3 font-bold text-ink">
+                      {prod.maxPricePaise && prod.maxPricePaise > prod.minPricePaise
+                        ? `${formatPaise(prod.minPricePaise)} – ${formatPaise(prod.maxPricePaise)}`
+                        : formatPaise(prod.minPricePaise)}
+                    </td>
                     <td className="p-3 text-muted line-through">{formatPaise(prod.maxMrpPaise)}</td>
                     <td className="p-3 text-center">
                       <span

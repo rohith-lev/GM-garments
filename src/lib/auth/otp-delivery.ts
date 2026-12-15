@@ -1,6 +1,6 @@
 import "server-only";
 
-import { env } from "@/lib/env";
+import { env, isProduction } from "@/lib/env";
 import type { OtpChannel } from "@prisma/client";
 
 type OtpDelivery = {
@@ -15,13 +15,15 @@ export type DeliveryResult = {
 };
 
 export async function deliverOtp({ identifier, channel, code }: OtpDelivery): Promise<DeliveryResult> {
-  // If dev mode is enabled, print to server console for testing/debugging
-  if (env.OTP_DEV_MODE) {
+  const devModeActive = env.OTP_DEV_MODE && !isProduction;
+
+  // If dev mode is enabled, print to server console for non-production testing/debugging
+  if (devModeActive) {
     console.info(`[OTP] ${channel} ${identifier}: ${code}`);
   }
 
   // If OTP SMS is paused, skip external Fast2SMS dispatch to protect wallet balance
-  if (env.PAUSE_OTP_SMS) {
+  if (env.PAUSE_OTP_SMS && !isProduction) {
     console.info(`[OTP PAUSED] Real SMS dispatch to ${identifier} paused. Dev code: ${code}`);
     return { success: true };
   }
@@ -45,6 +47,7 @@ export async function deliverOtp({ identifier, channel, code }: OtpDelivery): Pr
             numbers: cleanNumber,
           }),
           cache: "no-store",
+          signal: AbortSignal.timeout(10_000),
         });
 
         const data = await response.json();
@@ -53,23 +56,18 @@ export async function deliverOtp({ identifier, channel, code }: OtpDelivery): Pr
           return { success: true };
         } else {
           const rawMsg = Array.isArray(data.message) ? data.message.join(", ") : String(data.message || "");
-          const isRechargeRequired = rawMsg.toLowerCase().includes("100 inr") || rawMsg.toLowerCase().includes("transaction");
-          const errorMsg = isRechargeRequired
-            ? "Fast2SMS requires an initial minimum wallet recharge of ₹100 on fast2sms.com before dispatching SMS to mobile numbers."
-            : rawMsg || "Fast2SMS failed to dispatch SMS";
-
           console.error(`[Fast2SMS Error] Failed to send SMS to ${cleanNumber}:`, rawMsg);
-          deliveryResult = { success: false, error: errorMsg };
+          deliveryResult = { success: false, error: "SMS delivery failed. Please try again later." };
 
-          if (!env.OTP_DEV_MODE && !env.OTP_WEBHOOK_URL) {
-            throw new Error(`SMS delivery failed: ${errorMsg}`);
+          if (!devModeActive && !env.OTP_WEBHOOK_URL) {
+            throw new Error("SMS delivery is temporarily unavailable.");
           }
         }
-      } catch (err: any) {
-        console.error(`[Fast2SMS Exception]`, err);
-        deliveryResult = { success: false, error: err.message || "Failed to reach Fast2SMS gateway" };
-        if (!env.OTP_DEV_MODE && !env.OTP_WEBHOOK_URL) {
-          throw err;
+      } catch (err: unknown) {
+        console.error("[Fast2SMS Exception]", err);
+        deliveryResult = { success: false, error: "Failed to reach SMS gateway." };
+        if (!devModeActive && !env.OTP_WEBHOOK_URL) {
+          throw new Error("SMS delivery is temporarily unavailable.");
         }
       }
     }
@@ -87,6 +85,7 @@ export async function deliverOtp({ identifier, channel, code }: OtpDelivery): Pr
       },
       body: JSON.stringify({ identifier, channel, code }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -96,10 +95,8 @@ export async function deliverOtp({ identifier, channel, code }: OtpDelivery): Pr
   }
 
   // 3. Fallback check if no provider configured outside dev mode
-  if (!env.OTP_DEV_MODE && !env.FAST2SMS_API_KEY && !env.OTP_WEBHOOK_URL) {
-    throw new Error(
-      "OTP delivery is not configured. Set FAST2SMS_API_KEY or OTP_WEBHOOK_URL.",
-    );
+  if (!devModeActive && !env.FAST2SMS_API_KEY && !env.OTP_WEBHOOK_URL) {
+    throw new Error("OTP delivery is not configured.");
   }
 
   return deliveryResult;

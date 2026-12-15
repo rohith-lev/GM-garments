@@ -91,6 +91,9 @@ export function OffersClientView({
   };
 
   const handleAddComboToCart = (combo: ComboOffer) => {
+    if (!combo.items.length) return;
+    const totalUnits = combo.items.reduce((acc, it) => acc + it.quantity, 0) || 1;
+    const discountPct = combo.discountPercent ?? 30;
     combo.items.forEach((item) => {
       addItem(
         {
@@ -103,8 +106,8 @@ export function OffersClientView({
           colorName: item.variantLabel.split("•")[1]?.trim() || "Standard",
           pricePaise: Math.round(
             combo.comboPricePaise
-              ? combo.comboPricePaise / combo.items.length
-              : item.pricePaise * 0.7,
+              ? combo.comboPricePaise / totalUnits
+              : item.pricePaise * (1 - discountPct / 100),
           ),
           mrpPaise: item.mrpPaise,
           imageUrl: item.imageUrl,
@@ -140,7 +143,7 @@ export function OffersClientView({
       </div>
 
       {/* SECTION 1: COMBO SAVINGS BUNDLES */}
-      <section className="space-y-4">
+      <section id="combos" className="space-y-4 scroll-mt-24">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="grid size-7 place-items-center rounded-full bg-gold text-charcoal">
@@ -160,7 +163,7 @@ export function OffersClientView({
               combo.comboPricePaise ||
               Math.round(totalMrpPaise * (1 - (combo.discountPercent || 25) / 100));
             const savingsPaise = Math.max(0, totalMrpPaise - bundlePricePaise);
-            const savingsPercent = Math.round((savingsPaise / totalMrpPaise) * 100);
+            const savingsPercent = totalMrpPaise > 0 ? Math.round((savingsPaise / totalMrpPaise) * 100) : 0;
 
             return (
               <div

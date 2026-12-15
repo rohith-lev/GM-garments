@@ -83,11 +83,18 @@ export function StorefrontFooter() {
               </p>
               <p className="flex items-center gap-2">
                 <Mail className="size-3.5 text-primary shrink-0" />
-                <span>{STORE_POLICY_INFO.email}</span>
+                <a href={`mailto:${STORE_POLICY_INFO.email}`} className="hover:text-white transition-colors">
+                  {STORE_POLICY_INFO.email}
+                </a>
               </p>
               <p className="flex items-center gap-2">
                 <Phone className="size-3.5 text-primary shrink-0" />
-                <span>{STORE_POLICY_INFO.phone} ({STORE_POLICY_INFO.supportHours})</span>
+                <a
+                  href={`tel:${STORE_POLICY_INFO.phone.replace(/\s+/g, "")}`}
+                  className="hover:text-white transition-colors"
+                >
+                  {STORE_POLICY_INFO.phone} ({STORE_POLICY_INFO.supportHours})
+                </a>
               </p>
             </div>
           </div>

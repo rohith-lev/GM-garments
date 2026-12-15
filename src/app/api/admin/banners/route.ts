@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 
     const banners = await prisma.banner.findMany({
       where,
-      orderBy: [{ priority: "desc" }, { position: "asc" }, { createdAt: "desc" }],
+      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
     });
 
     return apiSuccess({ banners });

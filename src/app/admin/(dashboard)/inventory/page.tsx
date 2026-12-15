@@ -19,6 +19,13 @@ export default async function AdminInventoryPage() {
   // Initial server load for instant page rendering
   const perPage = 25;
 
+  const activeInventoryWhere = {
+    variant: {
+      isDeleted: false,
+      product: { isDeleted: false },
+    },
+  };
+
   const [
     totalCount,
     totalUnitsResult,
@@ -27,11 +34,12 @@ export default async function AdminInventoryPage() {
     records,
     categories,
   ] = await Promise.all([
-    prisma.inventory.count(),
-    prisma.inventory.aggregate({ _sum: { onHand: true } }),
-    prisma.inventory.count({ where: { onHand: 0 } }),
-    prisma.inventory.count({ where: { onHand: { gt: 0, lte: 10 } } }),
+    prisma.inventory.count({ where: activeInventoryWhere }),
+    prisma.inventory.aggregate({ where: activeInventoryWhere, _sum: { onHand: true } }),
+    prisma.inventory.count({ where: { ...activeInventoryWhere, onHand: 0 } }),
+    prisma.inventory.count({ where: { ...activeInventoryWhere, onHand: { gt: 0, lte: 10 } } }),
     prisma.inventory.findMany({
+      where: activeInventoryWhere,
       include: {
         variant: {
           select: {

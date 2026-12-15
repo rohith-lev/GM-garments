@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import type { Role, SessionKind, User } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
@@ -138,6 +139,19 @@ export async function requireAdmin(
   }
   if (permission && !hasPermission(session.user.role, permission)) {
     throw new ForbiddenError("You do not have permission for this action.");
+  }
+  return session;
+}
+
+export async function requireAdminPage(
+  permission?: Permission,
+): Promise<AuthenticatedSession> {
+  const session = await getAdminSession();
+  if (!session || session.user.role === "CUSTOMER") {
+    redirect("/admin/login");
+  }
+  if (permission && !hasPermission(session.user.role, permission)) {
+    redirect("/admin");
   }
   return session;
 }

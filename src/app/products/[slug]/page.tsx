@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -9,12 +10,49 @@ import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { ProductDetails } from "@/components/storefront/product-details";
 import { ProductCard, ProductRow, type ProductCardData } from "@/components/ui/product-card";
+import { appUrl } from "@/lib/env";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
 type ProductPageProps = {
   params: Promise<{ slug: string }>;
 };
+
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getStorefrontProduct(slug);
+  if (!product) {
+    return { title: "Product Not Found" };
+  }
+  const priceRupees = Math.round(product.minPricePaise / 100);
+  const title = `${product.name} (₹${priceRupees})`;
+  const description =
+    product.description ||
+    `Shop ${product.name} at GM Garments Tirupur export surplus store for ₹${priceRupees}.`;
+  const primaryImage = product.images[0]?.url;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: `/products/${product.slug}`,
+    },
+    openGraph: {
+      type: "website",
+      url: `/products/${product.slug}`,
+      title: `${title} | GM Garments`,
+      description,
+      ...(primaryImage ? { images: [{ url: primaryImage, alt: product.name }] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | GM Garments`,
+      description,
+      ...(primaryImage ? { images: [primaryImage] } : {}),
+    },
+  };
+}
 
 function mapDtoToCardData(dto: ProductCardDto): ProductCardData {
   return {
@@ -48,8 +86,74 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const relatedProducts = await getRelatedProducts(product.id, product.category.id, 5);
   const relatedCards = relatedProducts.map(mapDtoToCardData);
 
+  const productUrl = `${appUrl.origin}/products/${product.slug}`;
+  const productImages = product.images
+    .map((img) => (img.url.startsWith("http") ? img.url : `${appUrl.origin}${img.url}`))
+    .slice(0, 5);
+  const priceRupees = (product.minPricePaise / 100).toFixed(2);
+  const inStock = product.variants.some((v) => v.inStock);
+
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Product",
+        name: product.name,
+        description:
+          product.description ||
+          `Buy ${product.name} from GM Garments Tirupur export surplus collection.`,
+        image: productImages,
+        sku: product.variants[0]?.sku || product.id,
+        ...(product.brand?.name
+          ? { brand: { "@type": "Brand", name: product.brand.name } }
+          : {}),
+        offers: {
+          "@type": "Offer",
+          url: productUrl,
+          priceCurrency: "INR",
+          price: priceRupees,
+          availability: inStock
+            ? "https://schema.org/InStock"
+            : "https://schema.org/OutOfStock",
+          itemCondition: "https://schema.org/NewCondition",
+        },
+        ...(product.ratingCount > 0
+          ? {
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: product.ratingAvg,
+                reviewCount: product.ratingCount,
+              },
+            }
+          : {}),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: appUrl.origin },
+          ...product.breadcrumbs.map((b, idx) => ({
+            "@type": "ListItem",
+            position: idx + 2,
+            name: b.name,
+            item: `${appUrl.origin}/products?category=${encodeURIComponent(b.slug)}`,
+          })),
+          {
+            "@type": "ListItem",
+            position: product.breadcrumbs.length + 2,
+            name: product.name,
+            item: productUrl,
+          },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-page flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
+      />
       <StorefrontHeader />
       <CategoryBar categories={categoryTree} />
 

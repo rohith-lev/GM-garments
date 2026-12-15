@@ -8,7 +8,7 @@ export async function GET() {
   try {
     const session = await getCustomerSession();
     if (session) {
-      touchCustomerSession(session.sessionId).catch(() => {});
+      await touchCustomerSession(session.sessionId).catch(() => {});
     }
     return apiSuccess({
       user: session ? toPublicUser(session.user) : null,

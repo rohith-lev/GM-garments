@@ -101,11 +101,14 @@ describe("Slice 1: Catalog listing, search and admin lifecycle", () => {
   });
 
   it("serves a published product with variants and breadcrumbs", async () => {
-    const listing = await api<{ items: { slug: string }[] }>(
-      "/api/catalog/products?perPage=1",
+    const listing = await api<{ items: { slug: string; imageUrl: string }[] }>(
+      "/api/catalog/products?perPage=10",
     );
     assert.ok(listing.body.ok);
-    const slug = listing.body.data.items[0]!.slug;
+    const target =
+      listing.body.data.items.find((item) => item.imageUrl.startsWith("/api/images/")) ??
+      listing.body.data.items[0]!;
+    const slug = target.slug;
 
     const detail = await api<{
       product: {

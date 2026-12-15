@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSafeImageRef, isSafeLinkUrl } from "@/lib/security/redirect";
 
 const slugInput = z
   .string()
@@ -15,17 +16,35 @@ const nullableText = (max: number) =>
     .nullish()
     .transform((value) => (value === "" || value === null ? null : value));
 
+const nullableSafeImageRef = (max: number) =>
+  nullableText(max).refine((val) => !val || isSafeImageRef(val), "Invalid image reference.");
+
 // ==========================================
 // Banner Validation
 // ==========================================
 export const bannerBaseSchema = z.object({
   title: z.string().trim().min(2, "Enter a banner title.").max(140),
   placement: z.enum(["HOME_HERO", "HOME_PROMO", "MEGA_MENU", "OFFER_PAGE"]).default("HOME_HERO"),
-  desktopImagePublicId: z.string().trim().min(1, "Desktop image is required."),
-  mobileImagePublicId: z.string().trim().min(1, "Mobile image is required."),
+  desktopImagePublicId: z
+    .string()
+    .trim()
+    .min(1, "Desktop image is required.")
+    .max(500)
+    .refine(isSafeImageRef, "Invalid desktop image reference."),
+  mobileImagePublicId: z
+    .string()
+    .trim()
+    .min(1, "Mobile image is required.")
+    .max(500)
+    .refine(isSafeImageRef, "Invalid mobile image reference."),
   altText: z.string().trim().min(2, "Enter alt text for accessibility.").max(200),
   linkType: z.enum(["category", "product", "offer", "external"]).default("category"),
-  linkUrl: z.string().trim().min(1, "Enter a link target URL."),
+  linkUrl: z
+    .string()
+    .trim()
+    .min(1, "Enter a link target URL.")
+    .max(500)
+    .refine(isSafeLinkUrl, "Use a valid relative path or http(s) URL."),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date(),
   priority: z.coerce.number().int().min(0).max(9999).default(0),
@@ -58,10 +77,10 @@ export const offerBaseSchema = z.object({
   stackableWithCoupons: z.boolean().default(false),
   appliesToAll: z.boolean().default(false),
   showCountdown: z.boolean().default(true),
-  bannerImagePublicId: nullableText(500),
+  bannerImagePublicId: nullableSafeImageRef(500),
   promoteToBanner: z.boolean().default(false),
-  bannerDesktopImage: nullableText(500),
-  bannerMobileImage: nullableText(500),
+  bannerDesktopImage: nullableSafeImageRef(500),
+  bannerMobileImage: nullableSafeImageRef(500),
   categoryIds: z.array(z.string().trim()).default([]),
   brandIds: z.array(z.string().trim()).default([]),
   tagSlugs: z.array(z.string().trim()).default([]),
@@ -91,10 +110,10 @@ export const comboBaseSchema = z.object({
   title: z.string().trim().min(3, "Enter a combo bundle title.").max(160),
   slug: slugInput.optional(),
   description: nullableText(3000),
-  imagePublicId: nullableText(500),
+  imagePublicId: nullableSafeImageRef(500),
   promoteToBanner: z.boolean().default(false),
-  bannerDesktopImage: nullableText(500),
-  bannerMobileImage: nullableText(500),
+  bannerDesktopImage: nullableSafeImageRef(500),
+  bannerMobileImage: nullableSafeImageRef(500),
   comboPricePaise: z.coerce.number().int().min(100).optional().nullable(),
   discountPercent: z.coerce.number().int().min(1).max(90).optional().nullable(),
   items: z.array(comboItemInputSchema).min(2, "A combo offer must contain at least 2 items."),

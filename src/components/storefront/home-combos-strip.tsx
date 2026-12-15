@@ -36,6 +36,9 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
   if (!combos || combos.length === 0) return null;
 
   const handleAddCombo = (combo: HomeComboData) => {
+    if (!combo.items.length) return;
+    const totalUnits = combo.items.reduce((acc, it) => acc + it.quantity, 0) || 1;
+    const discountPct = combo.discountPercent ?? 30;
     combo.items.forEach((item) => {
       addItem(
         {
@@ -48,8 +51,8 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
           colorName: item.variantLabel.split("•")[1]?.trim() || "Standard",
           pricePaise: Math.round(
             combo.comboPricePaise
-              ? combo.comboPricePaise / combo.items.length
-              : item.pricePaise * 0.7,
+              ? combo.comboPricePaise / totalUnits
+              : item.pricePaise * (1 - discountPct / 100),
           ),
           mrpPaise: item.mrpPaise,
           imageUrl: item.imageUrl,
@@ -105,15 +108,15 @@ export function HomeCombosStrip({ combos }: { combos: HomeComboData[] }) {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {combos.map((combo) => {
             const rawMrpPaise = combo.items.reduce(
-              (acc, it) => acc + (it.mrpPaise > 0 ? it.mrpPaise : Math.round(it.pricePaise * 1.6)) * it.quantity,
+              (acc, it) => acc + (it.mrpPaise > 0 ? it.mrpPaise : it.pricePaise) * it.quantity,
               0,
             );
             const bundlePricePaise =
-              combo.comboPricePaise ||
-              Math.round(rawMrpPaise * (1 - (combo.discountPercent || 35) / 100));
-            const totalMrpPaise = Math.max(rawMrpPaise, Math.round(bundlePricePaise * 1.6));
+              combo.comboPricePaise ??
+              Math.round(rawMrpPaise * (1 - (combo.discountPercent || 0) / 100));
+            const totalMrpPaise = Math.max(rawMrpPaise, bundlePricePaise);
             const savingsPaise = Math.max(0, totalMrpPaise - bundlePricePaise);
-            const savingsPercent = Math.max(20, Math.round((savingsPaise / totalMrpPaise) * 100));
+            const savingsPercent = totalMrpPaise > 0 ? Math.round((savingsPaise / totalMrpPaise) * 100) : 0;
 
             return (
               <div

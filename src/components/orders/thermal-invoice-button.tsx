@@ -196,14 +196,15 @@ export function ThermalInvoiceButton({
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
-  const [paperWidth, setPaperWidth] = React.useState<PaperWidth>("55mm");
-
-  React.useEffect(() => {
+  const [paperWidth, setPaperWidth] = React.useState<PaperWidth>(() => {
+    if (typeof window === "undefined") return "55mm";
     try {
-      const saved = localStorage.getItem("gm_thermal_paper_width");
-      if (saved === "55mm" || saved === "80mm") setPaperWidth(saved);
-    } catch {}
-  }, []);
+      const saved = window.localStorage.getItem("gm_thermal_paper_width");
+      return saved === "55mm" || saved === "80mm" ? saved : "55mm";
+    } catch {
+      return "55mm";
+    }
+  });
 
   const changePaperWidth = (w: PaperWidth) => {
     setPaperWidth(w);

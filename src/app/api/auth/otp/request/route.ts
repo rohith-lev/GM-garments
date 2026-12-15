@@ -15,13 +15,11 @@ export async function POST(request: NextRequest) {
     assertSameOrigin(request);
     const meta = requestMeta(request);
 
-    if (meta.ip) {
-      await consumeRateLimit({
-        key: `otp:request:route-ip:${meta.ipHash}`,
-        limit: 20,
-        windowSeconds: 15 * 60,
-      });
-    }
+    await consumeRateLimit({
+      key: `otp:request:route-ip:${meta.rateLimitKey}`,
+      limit: 20,
+      windowSeconds: 15 * 60,
+    });
 
     const body = await readJson(request);
     const parsed = requestOtpSchema.safeParse(body);

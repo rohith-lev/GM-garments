@@ -10,7 +10,12 @@ import { AppError } from "@/lib/utils/errors";
 export const runtime = "nodejs";
 
 const signSchema = z.object({
-  folder: z.string().trim().max(120).optional(),
+  folder: z
+    .string()
+    .trim()
+    .max(120)
+    .regex(/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/, "Invalid upload folder path.")
+    .optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(6).optional(),
 });
 
@@ -26,13 +31,11 @@ export async function POST(request: NextRequest) {
     try {
       const signed = signUpload(parsed.data);
       return apiSuccess(signed);
-    } catch (error) {
+    } catch {
       throw new AppError(
         503,
         "UPLOADS_UNAVAILABLE",
-        error instanceof Error
-          ? error.message
-          : "Image uploads are not configured on this environment.",
+        "Image uploads are not configured on this environment.",
       );
     }
   } catch (error) {

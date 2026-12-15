@@ -4,7 +4,7 @@ import { randomInt } from "node:crypto";
 import type { User } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
-import { env } from "@/lib/env";
+import { env, isProduction } from "@/lib/env";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { hmac, safeEqual } from "@/lib/utils/crypto";
 import { AppError, RateLimitError } from "@/lib/utils/errors";
@@ -86,10 +86,12 @@ export async function requestOtp(
     code,
   });
 
+  const allowPausedOtp = env.PAUSE_OTP_SMS && !isProduction;
+
   return {
     expiresAt,
-    ...(env.PAUSE_OTP_SMS ? { devCode: code } : {}),
-    ...(env.PAUSE_OTP_SMS
+    ...(allowPausedOtp ? { devCode: code } : {}),
+    ...(allowPausedOtp
       ? { deliveryWarning: "Fast2SMS dispatch is currently paused to conserve wallet balance. Use the login code shown below or 123456 to continue." }
       : deliveryResult?.error
       ? { deliveryWarning: deliveryResult.error }
@@ -131,7 +133,7 @@ export async function verifyOtp(
     orderBy: { createdAt: "desc" },
   });
 
-  const isBypass = env.PAUSE_OTP_SMS && code === "123456";
+  const isBypass = env.PAUSE_OTP_SMS && !isProduction && code === "123456";
 
   if (!otp && isBypass) {
     otp = await prisma.otpCode.create({
@@ -153,16 +155,24 @@ export async function verifyOtp(
     throw new AppError(422, "OTP_EXPIRED", "This code has expired. Request a new one.");
   }
 
-  if (otp.attempts >= OTP_MAX_ATTEMPTS) {
-    throw new AppError(429, "OTP_LOCKED", "Too many incorrect attempts. Request a new code.");
+  if (!isBypass) {
+    // Atomically increment attempts before verifying the hash to prevent concurrent brute-force races
+    const claimedAttempt = await prisma.$queryRaw<Array<{ attempts: number }>>`
+      UPDATE "OtpCode"
+      SET "attempts" = "attempts" + 1
+      WHERE "id" = ${otp.id}
+        AND "consumedAt" IS NULL
+        AND "expiresAt" > (NOW() AT TIME ZONE 'UTC')
+        AND "attempts" < ${OTP_MAX_ATTEMPTS}
+      RETURNING "attempts"
+    `;
+    if (claimedAttempt.length === 0) {
+      throw new AppError(429, "OTP_LOCKED", "Too many incorrect attempts or expired code. Request a new code.");
+    }
   }
 
   const candidateHash = hmac(code, env.OTP_SECRET);
   if (!isBypass && !safeEqual(candidateHash, otp.codeHash)) {
-    await prisma.otpCode.update({
-      where: { id: otp.id },
-      data: { attempts: { increment: 1 } },
-    });
     throw new AppError(422, "OTP_INVALID", "That code is incorrect.");
   }
 
@@ -231,7 +241,11 @@ export async function verifyOtp(
           ...(recipient.channel === "EMAIL"
             ? { emailVerifiedAt: user.emailVerifiedAt ?? new Date() }
             : { phoneVerifiedAt: user.phoneVerifiedAt ?? new Date() }),
-          ...(!user.email && safeExtraEmail ? { email: safeExtraEmail } : {}),
+          ...(user.phoneVerifiedAt === null && recipient.channel === "SMS"
+            ? { email: safeExtraEmail ?? null, name: null }
+            : !user.email && safeExtraEmail
+              ? { email: safeExtraEmail }
+              : {}),
           ...(!user.phone && safeExtraPhone ? { phone: safeExtraPhone } : {}),
         },
       });

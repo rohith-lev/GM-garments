@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { AdminShell } from "@/components/admin/admin-shell";
-import { ClientRedirect } from "@/components/auth/client-redirect";
 import { getAdminSession } from "@/lib/auth/session";
 import { isDesignSystemEnabled } from "@/lib/env";
 
@@ -20,7 +20,7 @@ export default async function AdminDashboardLayout({
 }) {
   const session = await getAdminSession();
   if (!session || session.user.role === "CUSTOMER") {
-    return <ClientRedirect to="/admin/login" />;
+    redirect("/admin/login");
   }
 
   return (

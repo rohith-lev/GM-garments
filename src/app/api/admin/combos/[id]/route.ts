@@ -4,6 +4,7 @@ import { requireAdminActor } from "@/lib/admin/actor";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { comboUpdateSchema } from "@/lib/validation/offers";
 import { apiSuccess, handleApiError, readJson } from "@/lib/utils/api";
+import { serializeAdminComboById } from "@/lib/offers/admin-serializers";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { NotFoundError } from "@/lib/utils/errors";
 
@@ -48,7 +49,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const existing = await prisma.comboOffer.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError("Combo offer not found.");
 
-    const { items, ...directFields } = parsed.data;
+    const {
+      items,
+      promoteToBanner,
+      bannerDesktopImage,
+      ...directFields
+    } = parsed.data as typeof parsed.data & {
+      bannerDesktopImage?: string | null;
+    };
 
     const updated = await prisma.$transaction(async (tx) => {
       if (items) {
@@ -65,9 +73,56 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
       return tx.comboOffer.update({
         where: { id },
-        data: directFields,
+        data: {
+          ...directFields,
+          ...(bannerDesktopImage ? { imagePublicId: bannerDesktopImage } : {}),
+        },
       });
     });
+
+    // Sync Hero Banner if promoteToBanner was toggled
+    const targetLinkUrl = `/offers/${updated.slug}`;
+    const existingBanner = await prisma.banner.findFirst({
+      where: { linkUrl: targetLinkUrl, placement: "HOME_HERO" },
+    });
+
+    if (promoteToBanner === true) {
+      const img = bannerDesktopImage || updated.imagePublicId || "/brand/gm-official-lockup.png";
+      if (existingBanner) {
+        await prisma.banner.update({
+          where: { id: existingBanner.id },
+          data: {
+            title: updated.title,
+            isActive: updated.isActive,
+            startsAt: updated.startsAt,
+            endsAt: updated.endsAt,
+            ...(bannerDesktopImage ? { desktopImagePublicId: bannerDesktopImage, mobileImagePublicId: bannerDesktopImage } : {}),
+          },
+        });
+      } else {
+        await prisma.banner.create({
+          data: {
+            title: updated.title,
+            placement: "HOME_HERO",
+            desktopImagePublicId: img,
+            mobileImagePublicId: img,
+            altText: `${updated.title} - Exclusive Combo Deal`,
+            linkType: "offer",
+            linkUrl: targetLinkUrl,
+            startsAt: updated.startsAt,
+            endsAt: updated.endsAt,
+            isActive: updated.isActive,
+            priority: updated.priority + 10,
+            createdById: actor.id,
+          },
+        });
+      }
+    } else if (promoteToBanner === false && existingBanner) {
+      await prisma.banner.update({
+        where: { id: existingBanner.id },
+        data: { isActive: false },
+      });
+    }
 
     await writeAuditLog({
       actorId: actor.id,
@@ -80,7 +135,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       userAgent: actor.userAgent,
     });
 
-    return apiSuccess({ combo: updated });
+    const serialized = await serializeAdminComboById(id);
+    return apiSuccess({ combo: serialized });
   } catch (error) {
     return handleApiError(error);
   }

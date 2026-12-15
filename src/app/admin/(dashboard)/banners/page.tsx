@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { BannersClientManager } from "@/components/admin/banners-client-manager";
 import { resolveBannerImageUrl } from "@/lib/banners/banner-utils";
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminBannersPage() {
+  await requireAdminPage("offers.view");
   const [banners, categories] = await Promise.all([
     prisma.banner.findMany({
       orderBy: [{ priority: "asc" }, { createdAt: "asc" }],

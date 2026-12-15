@@ -32,8 +32,8 @@ export function CategoryBar({ categories }: { categories: CategoryBarItem[] }) {
   const [activeMenu, setActiveMenu] = React.useState<string | null>(null);
 
   return (
-    <nav aria-label="Product categories" className="relative border-b border-[#222631] bg-[#14161C] shadow-sm w-full max-w-full overflow-hidden">
-      <div className="container-page flex items-center gap-1.5 md:gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2 min-w-0">
+    <nav aria-label="Product categories" className="relative border-b border-[#222631] bg-[#14161C] shadow-sm w-full max-w-full">
+      <div className="container-page flex items-center gap-1.5 md:gap-3 overflow-x-auto md:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2 min-w-0">
         <div className="flex items-center gap-1 md:gap-3 shrink-0">
           {categories.map((cat) => {
             const Icon = categoryIconMap[cat.slug] || Layers;

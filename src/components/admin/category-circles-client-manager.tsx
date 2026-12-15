@@ -613,7 +613,7 @@ export function CategoryCirclesClientManager({ initialItems, categories }: Props
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        accept="image/png,image/jpeg,image/webp"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -895,6 +895,7 @@ export function CategoryCirclesClientManager({ initialItems, categories }: Props
         title="Delete Category Circle"
         message="Are you sure you want to delete this category circle? It will be immediately removed from the storefront discovery strip."
         confirmLabel={deleting ? "Deleting..." : "Delete Circle"}
+        isLoading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTargetId(null)}
       />

@@ -45,6 +45,7 @@ export interface OrderItemData {
 export interface OrderData {
   id: string;
   number: string;
+  channel?: "WEB" | "POS" | string;
   status: OrderStatus;
   currency: string;
   totalPaise: number;
@@ -52,6 +53,12 @@ export interface OrderData {
   itemDiscountPaise: number;
   couponDiscountPaise: number;
   shippingPaise: number;
+  taxPaise?: number;
+  cgstPaise?: number;
+  sgstPaise?: number;
+  billedBy?: { id: string; name: string | null } | null;
+  section?: { id: string; name: string; code: string } | null;
+  terminal?: { id: string; name: string; code: string } | null;
   couponCode: string | null;
   email: string;
   phone: string;
@@ -88,6 +95,7 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
   const [loading, setLoading] = React.useState(false);
   const [search, setSearch] = React.useState(initialSearch || "");
   const [statusFilter, setStatusFilter] = React.useState<string>("ALL");
+  const [channelFilter, setChannelFilter] = React.useState<string>("ALL");
   const [selectedOrder, setSelectedOrder] = React.useState<OrderData | null>(null);
 
   // Modal Form State
@@ -104,11 +112,7 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
   const refreshOrders = React.useCallback(async () => {
     setLoading(true);
     try {
-      const q = new URLSearchParams();
-      if (statusFilter !== "ALL") q.set("status", statusFilter);
-      if (search.trim()) q.set("search", search.trim());
-
-      const res = await fetch(`/api/admin/orders?${q.toString()}`, { cache: "no-store" });
+      const res = await fetch("/api/admin/orders", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to load orders");
       const data = await res.json();
       if (data.ok && Array.isArray(data.data.orders)) {
@@ -123,7 +127,7 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search, selectedOrder, toast]);
+  }, [selectedOrder, toast]);
 
   React.useEffect(() => {
     const onNewOrder = () => {
@@ -228,25 +232,36 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
         statusFilter === "ALL"
           ? o.status !== "PENDING_PAYMENT"
           : o.status === statusFilter;
+      const matchesChannel =
+        channelFilter === "ALL" || (o.channel || "WEB") === channelFilter;
       const s = search.toLowerCase().trim();
       const matchesSearch =
         !s ||
         o.number.toLowerCase().includes(s) ||
         o.phone.toLowerCase().includes(s) ||
         (o.user.name && o.user.name.toLowerCase().includes(s)) ||
+        (o.billedBy?.name && o.billedBy.name.toLowerCase().includes(s)) ||
         (o.trackingNumber && o.trackingNumber.toLowerCase().includes(s));
-      return matchesStatus && matchesSearch;
+      return matchesStatus && matchesChannel && matchesSearch;
     });
-  }, [orders, statusFilter, search]);
+  }, [orders, statusFilter, channelFilter, search]);
 
   const totalCount = orders.filter((o) => o.status !== "PENDING_PAYMENT").length;
   const toProcessCount = orders.filter((o) => o.status === "PAID" || o.status === "PACKED").length;
   const inTransitCount = orders.filter((o) => o.status === "SHIPPED" || o.status === "OUT_FOR_DELIVERY").length;
   const deliveredCount = orders.filter((o) => o.status === "DELIVERED").length;
 
-  const renderStatusBadge = (status: string) => {
+  const renderStatusBadge = (status: string, channel?: string) => {
     switch (status) {
       case "PAID":
+        if (channel === "POS") {
+          return (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              <span>In-Store Billed</span>
+            </span>
+          );
+        }
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold">
             <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -380,16 +395,36 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
           ))}
         </div>
 
-        {/* Search */}
-        <div className="relative min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted" />
-          <input
-            type="text"
-            placeholder="Search Order #, phone, customer..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-full rounded-lg border border-line bg-page pl-9 pr-3 text-xs text-ink focus:border-gold focus:outline-hidden"
-          />
+        {/* Channel + Search */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-lg border border-line bg-page p-0.5 text-[11px] font-semibold">
+            {(["ALL", "WEB", "POS"] as const).map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => setChannelFilter(ch)}
+                className={cn(
+                  "rounded-md px-2.5 py-1 transition-colors cursor-pointer",
+                  channelFilter === ch
+                    ? "bg-charcoal text-white"
+                    : "text-muted hover:text-ink",
+                )}
+              >
+                {ch === "ALL" ? "All Channels" : ch}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative min-w-[220px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted" />
+            <input
+              type="text"
+              placeholder="Search Order #, phone, customer..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 w-full rounded-lg border border-line bg-page pl-9 pr-3 text-xs text-ink focus:border-gold focus:outline-hidden"
+            />
+          </div>
         </div>
       </div>
 
@@ -421,7 +456,19 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
                     <tr key={order.id} className="hover:bg-page/50 transition-colors">
                       {/* Order Number & Date */}
                       <td className="py-3.5 px-4">
-                        <p className="font-mono font-bold text-ink text-xs">{order.number}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-mono font-bold text-ink text-xs">{order.number}</p>
+                          <span
+                            className={cn(
+                              "rounded px-1.5 py-0.5 text-[9px] font-bold uppercase",
+                              order.channel === "POS"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-sky-100 text-sky-800",
+                            )}
+                          >
+                            {order.channel || "WEB"}
+                          </span>
+                        </div>
                         <p className="text-[11px] text-muted mt-0.5">
                           {new Date(order.createdAt).toLocaleDateString("en-IN", {
                             day: "numeric",
@@ -431,6 +478,12 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
                             minute: "2-digit",
                           })}
                         </p>
+                        {order.channel === "POS" && (order.billedBy?.name || order.section?.name) && (
+                          <p className="text-[10px] text-muted mt-0.5">
+                            {order.billedBy?.name ? `Billed by ${order.billedBy.name}` : ""}
+                            {order.section?.name ? ` • ${order.section.name}` : ""}
+                          </p>
+                        )}
                       </td>
 
                       {/* Customer */}
@@ -443,7 +496,13 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
                         <p className="text-[11px] text-muted flex items-center gap-1 mt-0.5">
                           <MapPin className="size-3 text-muted shrink-0" />
                           <span className="truncate max-w-[180px]">
-                            {addr.city ? `${addr.city}, ${addr.pincode}` : "Tirupur, TN"}
+                            {order.channel === "POS"
+                              ? order.terminal?.name
+                                ? `Counter: ${order.terminal.name}`
+                                : "In-Store Counter"
+                              : addr.city
+                                ? `${addr.city}, ${addr.pincode || ""}`.replace(/,\s*$/, "")
+                                : "—"}
                           </span>
                         </p>
                       </td>
@@ -484,14 +543,27 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
                         <p className="font-mono font-bold text-ink text-sm">
                           {formatPaise(order.totalPaise)}
                         </p>
-                        <span className="inline-block mt-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
-                          Prepaid • Razorpay
-                        </span>
+                        {order.channel === "POS" ? (
+                          <span className="inline-block mt-0.5 text-[9px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                            POS •{" "}
+                            {order.payments && order.payments.length > 0
+                              ? Array.from(
+                                  new Set(
+                                    order.payments.map((p) => (p.method || p.provider || "CASH").toUpperCase()),
+                                  ),
+                                ).join(" + ")
+                              : "PAID"}
+                          </span>
+                        ) : (
+                          <span className="inline-block mt-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                            Prepaid • Razorpay
+                          </span>
+                        )}
                       </td>
 
                       {/* Status */}
                       <td className="py-3.5 px-3 text-center">
-                        {renderStatusBadge(order.status)}
+                        {renderStatusBadge(order.status, order.channel)}
                         {order.carrier && order.trackingNumber && (
                           <p className="text-[10px] text-muted font-mono mt-1">
                             {order.carrier}: {order.trackingNumber}
@@ -506,7 +578,7 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
                           onClick={() => openOrderModal(order)}
                           className="inline-flex items-center gap-1 rounded-full border border-line bg-page px-3 py-1 text-xs font-bold text-ink hover:border-gold hover:text-gold-dark hover:bg-surface transition-all shadow-2xs cursor-pointer"
                         >
-                          <span>Manage &amp; Track</span>
+                          <span>{order.channel === "POS" ? "View Bill" : "Manage & Track"}</span>
                           <ChevronRight className="size-3.5 text-muted" />
                         </button>
                       </td>
@@ -528,7 +600,7 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-black text-ink font-mono">{selectedOrder.number}</h2>
-                  {renderStatusBadge(selectedOrder.status)}
+                  {renderStatusBadge(selectedOrder.status, selectedOrder.channel)}
                 </div>
                 <p className="text-xs text-muted mt-0.5">
                   Placed on{" "}
@@ -595,6 +667,8 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
 
             {/* Scrollable Modal Body */}
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+            {selectedOrder.channel !== "POS" && (
+              <>
             {/* Quick Action Stepper Button Strip */}
             <div className="rounded-xl border border-gold/30 bg-gold/5 p-4 space-y-3">
               <span className="text-xs font-bold text-gold-dark flex items-center gap-1.5 uppercase tracking-wider">
@@ -757,6 +831,8 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
                 </button>
               </div>
             </div>
+              </>
+            )}
 
             {/* Order Items & Customer Address Columns */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -797,43 +873,92 @@ export function OrdersClientManager({ initialOrders, initialOrderId, initialSear
                 </div>
               </div>
 
-              {/* Delivery Address Card */}
-              <div className="rounded-xl border border-line bg-page p-4 space-y-3">
-                <span className="text-xs font-bold text-ink flex items-center gap-1.5">
-                  <MapPin className="size-3.5 text-gold-dark" />
-                  <span>Delivery Address</span>
-                </span>
-                {(() => {
-                  const addr = selectedOrder.shippingAddress || {};
-                  return (
-                    <div className="text-xs text-ink space-y-1">
-                      <p className="font-bold">{addr.name || selectedOrder.user.name}</p>
-                      <p className="text-muted">{addr.street || "Textile Mill Lane"}</p>
+              {/* Delivery Address or POS Billing Details Card */}
+              {selectedOrder.channel === "POS" ? (
+                <div className="rounded-xl border border-line bg-page p-4 space-y-3">
+                  <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                    <FileText className="size-3.5 text-gold-dark" />
+                    <span>POS Billing Details</span>
+                  </span>
+                  <div className="text-xs text-ink space-y-1.5">
+                    <p className="font-bold">
+                      {selectedOrder.user.name || selectedOrder.shippingAddress?.name || "Walk-in Customer"}
+                    </p>
+                    <p className="text-muted">
+                      Phone: <span className="font-bold text-ink">{selectedOrder.phone}</span>
+                    </p>
+                    <p className="text-muted">
+                      Counter: <span className="font-semibold text-ink">{selectedOrder.terminal?.name || "—"}</span>
+                    </p>
+                    <p className="text-muted">
+                      Section: <span className="font-semibold text-ink">{selectedOrder.section?.name || "—"}</span>
+                    </p>
+                    <p className="text-muted">
+                      Billed By: <span className="font-semibold text-ink">{selectedOrder.billedBy?.name || "Staff"}</span>
+                    </p>
+                    {(selectedOrder.cgstPaise !== undefined || selectedOrder.taxPaise !== undefined) && (
                       <p className="text-muted">
-                        {addr.city || "Tirupur"}, {addr.state || "Tamil Nadu"} –{" "}
-                        <span className="font-mono font-bold text-ink">{addr.pincode || "641601"}</span>
+                        GST (CGST + SGST):{" "}
+                        <span className="font-mono font-semibold text-ink">
+                          {formatPaise(selectedOrder.cgstPaise ?? Math.floor((selectedOrder.taxPaise ?? 0) / 2), true)} +{" "}
+                          {formatPaise(
+                            selectedOrder.sgstPaise ??
+                              ((selectedOrder.taxPaise ?? 0) - Math.floor((selectedOrder.taxPaise ?? 0) / 2)),
+                            true,
+                          )}
+                        </span>
                       </p>
-                      <p className="text-muted pt-1">
-                        Phone: <span className="font-bold text-ink">{addr.phone || selectedOrder.phone}</span>
-                      </p>
-                      <p className="text-muted">Email: {selectedOrder.email}</p>
-                    </div>
-                  );
-                })()}
-
-                <div className="border-t border-line pt-3">
-                  <span className="text-[11px] font-bold text-ink block mb-1">Customer Tracking Link:</span>
-                  <a
-                    href={`/account/orders/${selectedOrder.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-gold-dark hover:underline font-bold"
-                  >
-                    <span>View Customer Live Tracking Page</span>
-                    <ExternalLink className="size-3" />
-                  </a>
+                    )}
+                    {selectedOrder.internalNote && (
+                      <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                        {selectedOrder.internalNote}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="rounded-xl border border-line bg-page p-4 space-y-3">
+                  <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                    <MapPin className="size-3.5 text-gold-dark" />
+                    <span>Delivery Address</span>
+                  </span>
+                  {(() => {
+                    const addr = selectedOrder.shippingAddress || {};
+                    return (
+                      <div className="text-xs text-ink space-y-1">
+                        <p className="font-bold">{addr.name || selectedOrder.user.name}</p>
+                        <p className="text-muted">{addr.street || "Address not provided"}</p>
+                        <p className="text-muted">
+                          {[addr.city, addr.state].filter(Boolean).join(", ") || "—"}
+                          {addr.pincode ? (
+                            <>
+                              {" – "}
+                              <span className="font-mono font-bold text-ink">{addr.pincode}</span>
+                            </>
+                          ) : null}
+                        </p>
+                        <p className="text-muted pt-1">
+                          Phone: <span className="font-bold text-ink">{addr.phone || selectedOrder.phone}</span>
+                        </p>
+                        <p className="text-muted">Email: {selectedOrder.email}</p>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="border-t border-line pt-3">
+                    <span className="text-[11px] font-bold text-ink block mb-1">Customer Tracking Link:</span>
+                    <a
+                      href={`/account/orders/${selectedOrder.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-gold-dark hover:underline font-bold"
+                    >
+                      <span>View Customer Live Tracking Page</span>
+                      <ExternalLink className="size-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
 
             </div>

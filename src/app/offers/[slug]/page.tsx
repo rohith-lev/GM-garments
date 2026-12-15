@@ -9,7 +9,7 @@ import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { CategoryBar } from "@/components/layout/category-bar";
 import { Sparkles, Layers, ShieldCheck, ArrowLeft } from "lucide-react";
 import { OffersClientView } from "@/components/offers/offers-client-view";
-import { imageUrl } from "@/lib/catalog/media";
+import { getActiveSerializedCombos } from "@/lib/catalog/combo-serializer";
 
 export async function generateMetadata({
   params,
@@ -34,7 +34,7 @@ export async function generateMetadata({
   return { title: "Special Deal | GM Garments" };
 }
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function OfferSlugPage({
   params,
@@ -42,52 +42,45 @@ export default async function OfferSlugPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [categoryTree, combo, offer, allOffers, allCombos, allCoupons] = await Promise.all([
+  const now = new Date();
+  const [categoryTree, combo, offer, allOffers, serializedCombos, allCoupons] = await Promise.all([
     getCategoryTree(),
-    prisma.comboOffer.findUnique({
-      where: { slug },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                minPricePaise: true,
-                maxMrpPaise: true,
-                images: { take: 1, select: { publicId: true } },
-              },
-            },
-            variant: true,
-          },
-        },
+    prisma.comboOffer.findFirst({
+      where: {
+        slug,
+        isActive: true,
+        startsAt: { lte: now },
+        OR: [{ endsAt: null }, { endsAt: { gte: now } }],
       },
+      select: { id: true },
     }),
-    prisma.offer.findUnique({ where: { slug } }),
-    prisma.offer.findMany({ where: { isActive: true }, take: 6 }),
-    prisma.comboOffer.findMany({
-      where: { isActive: true },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                minPricePaise: true,
-                maxMrpPaise: true,
-                images: { take: 1, select: { publicId: true } },
-              },
-            },
-            variant: true,
-          },
-        },
+    prisma.offer.findFirst({
+      where: {
+        slug,
+        isActive: true,
+        startsAt: { lte: now },
+        OR: [{ endsAt: null }, { endsAt: { gte: now } }],
+      },
+      select: { id: true },
+    }),
+    prisma.offer.findMany({
+      where: {
+        isActive: true,
+        startsAt: { lte: now },
+        OR: [{ endsAt: null }, { endsAt: { gte: now } }],
+      },
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+      take: 6,
+    }),
+    getActiveSerializedCombos(6),
+    prisma.coupon.findMany({
+      where: {
+        isActive: true,
+        startsAt: { lte: now },
+        OR: [{ endsAt: null }, { endsAt: { gte: now } }],
       },
       take: 6,
     }),
-    prisma.coupon.findMany({ where: { isActive: true }, take: 6 }),
   ]);
 
   if (!combo && !offer) {
@@ -106,28 +99,6 @@ export default async function OfferSlugPage({
     minCartPaise: o.minCartPaise,
     startsAt: o.startsAt.toISOString(),
     endsAt: o.endsAt ? o.endsAt.toISOString() : null,
-  }));
-
-  const serializedCombos = allCombos.map((c) => ({
-    id: c.id,
-    title: c.title,
-    slug: c.slug,
-    description: c.description,
-    comboPricePaise: c.comboPricePaise,
-    discountPercent: c.discountPercent,
-    items: c.items.map((it) => ({
-      id: it.id,
-      productId: it.productId,
-      variantId: it.variantId || (it.variant ? it.variant.id : it.productId),
-      quantity: it.quantity,
-      productName: it.product.name,
-      productSlug: it.product.slug,
-      variantLabel: it.variant ? `${it.variant.size || "M"} • ${it.variant.colorName || "Pure"}` : "Standard",
-      pricePaise: it.variant ? it.variant.pricePaise : it.product.minPricePaise,
-      mrpPaise: it.product.maxMrpPaise,
-      imageUrl: imageUrl(it.product.images[0]?.publicId, 240),
-      sku: it.variant?.sku || `SKU-${it.productId.slice(0, 8)}`,
-    })),
   }));
 
   const serializedCoupons = allCoupons.map((c) => ({

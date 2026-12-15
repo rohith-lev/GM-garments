@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     await requireAdminActor(request, "products.view");
 
     const categories = await prisma.category.findMany({
+      where: { isDeleted: false },
       select: {
         id: true,
         parentId: true,
@@ -25,9 +26,14 @@ export async function GET(request: NextRequest) {
         position: true,
         isActive: true,
         showInNav: true,
-        _count: { select: { products: true, children: true } },
+        _count: {
+          select: {
+            products: { where: { isDeleted: false } },
+            children: { where: { isDeleted: false } },
+          },
+        },
       },
-      orderBy: [{ path: "asc" }],
+      orderBy: [{ path: "asc" }, { position: "asc" }],
     });
 
     return apiSuccess({

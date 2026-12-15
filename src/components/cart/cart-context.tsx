@@ -87,6 +87,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       quantity = 1,
       options?: { openCart?: boolean },
     ) => {
+      if (item.maxStock <= 0 || quantity <= 0) return;
       setItems((prev) => {
         const existingIndex = prev.findIndex((i) => i.id === item.id);
         if (existingIndex > -1) {
@@ -107,6 +108,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const startBuyNow = React.useCallback(
     (item: Omit<CartItemState, "quantity">, quantity = 1) => {
+      if (item.maxStock <= 0 || quantity <= 0) return;
       const nextItem: CartItemState = {
         ...item,
         quantity: Math.min(quantity, item.maxStock),

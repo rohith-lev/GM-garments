@@ -31,7 +31,11 @@ type SessionUser = {
 export function StorefrontHeader() {
   const router = useRouter();
   const { totalQuantity, setIsCartOpen } = useCart();
-  const [mounted, setMounted] = React.useState(false);
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   const [query, setQuery] = React.useState("");
   const [suggestions, setSuggestions] = React.useState<SuggestionItem[]>([]);
@@ -41,10 +45,7 @@ export function StorefrontHeader() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
   const searchContainerRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mobileSearchRef = React.useRef<HTMLDivElement>(null);
 
   // Check customer session
   React.useEffect(() => {
@@ -81,7 +82,10 @@ export function StorefrontHeader() {
   // Click outside to close suggestion dropdown
   React.useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inDesktop = searchContainerRef.current?.contains(target);
+      const inMobile = mobileSearchRef.current?.contains(target);
+      if (!inDesktop && !inMobile) {
         setIsSuggestOpen(false);
       }
     };
@@ -350,7 +354,10 @@ export function StorefrontHeader() {
       </div>
 
       {/* Mobile Full-Width Search Bar */}
-      <div className="block md:hidden border-t border-[#1C2029] bg-[#0E1015] px-3.5 py-2 w-full max-w-full overflow-hidden">
+      <div
+        ref={mobileSearchRef}
+        className="relative block md:hidden border-t border-[#1C2029] bg-[#0E1015] px-3.5 py-2 w-full max-w-full"
+      >
         <form onSubmit={handleSearchSubmit} className="relative flex w-full items-center">
           <input
             type="search"
@@ -370,6 +377,52 @@ export function StorefrontHeader() {
             <Search className="size-3.5" />
           </button>
         </form>
+
+        {isSuggestOpen && suggestions.length > 0 ? (
+          <div className="absolute left-3.5 right-3.5 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-card border border-[#2B303D] bg-[#171920] p-2 shadow-2xl">
+            <div className="divide-y divide-[#242833]">
+              {suggestions.map((item, idx) => (
+                <Link
+                  key={item.id || `${item.slug}-${idx}`}
+                  href={`/products/${item.slug}`}
+                  onClick={() => setIsSuggestOpen(false)}
+                  className="flex items-center gap-2.5 p-2 rounded-control hover:bg-[#222631] transition-colors"
+                >
+                  <div className="relative size-10 shrink-0 overflow-hidden rounded-control border border-[#2B303D] bg-[#101116]">
+                    {item.imageUrl ? (
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.name}
+                        fill
+                        className="object-contain p-0.5"
+                        sizes="40px"
+                      />
+                    ) : null}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-xs font-semibold text-white">{item.name}</p>
+                    {item.categoryName ? (
+                      <p className="text-[10px] text-[#8E95A5] truncate">in {item.categoryName}</p>
+                    ) : null}
+                  </div>
+                  {typeof item.minPricePaise === "number" && Number.isFinite(item.minPricePaise) ? (
+                    <span className="text-xs font-bold text-gold shrink-0">
+                      {formatPaise(item.minPricePaise)}
+                    </span>
+                  ) : null}
+                </Link>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleSearchSubmit}
+              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-full bg-[#242833] py-2 text-xs font-bold text-white"
+            >
+              <span>See all results for &quot;{query}&quot;</span>
+              <ArrowRight className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
       </div>
     </header>
 
@@ -465,9 +518,9 @@ export function StorefrontHeader() {
                 </Link>
               </div>
             </nav>
-            <div className="border-t border-line pt-4">
+            <div className="border-t border-line pt-4 px-4 pb-2">
               <Link
-                href="/login"
+                href={user ? "/account" : "/login"}
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="flex w-full items-center justify-center rounded-full bg-gold py-2.5 text-xs font-bold text-charcoal shadow-sm hover:bg-gold-dark"
               >

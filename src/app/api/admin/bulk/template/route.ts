@@ -1,8 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdminActor } from "@/lib/admin/actor";
+import { handleApiError } from "@/lib/utils/api";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  try {
+    await requireAdminActor(request, "imports.manage");
+  } catch (error) {
+    return handleApiError(error);
+  }
   const headers = [
     "Name",
     "CategorySlug",

@@ -53,7 +53,7 @@ export type OfferItem = {
   priority: number;
   isActive: boolean;
   startsAt: string;
-  endsAt: string;
+  endsAt: string | null;
   categoryIds: string[];
   brandIds: string[];
   productIds: string[];
@@ -72,7 +72,7 @@ export type ComboBundleItem = {
   isActive: boolean;
   priority: number;
   startsAt: string;
-  endsAt: string;
+  endsAt: string | null;
   items: Array<{
     id: string;
     productId: string;
@@ -98,7 +98,7 @@ export type CouponItem = {
   maxUsesPerUser: number | null;
   isActive: boolean;
   startsAt: string;
-  endsAt: string;
+  endsAt: string | null;
 };
 
 export function OffersClientManager({
@@ -190,23 +190,31 @@ export function OffersClientManager({
   const [isGeneratingComboBanner, setIsGeneratingComboBanner] = React.useState(false);
 
   // Compute status helpers
-  const getStatus = (item: { isActive: boolean; startsAt: string; endsAt: string }): "LIVE" | "SCHEDULED" | "EXPIRED" | "INACTIVE" => {
+  const getStatus = (item: { isActive: boolean; startsAt: string; endsAt: string | null }): "LIVE" | "SCHEDULED" | "EXPIRED" | "INACTIVE" => {
     if (!item.isActive) return "INACTIVE";
     const now = Date.now();
     const start = new Date(item.startsAt).getTime();
-    const end = new Date(item.endsAt).getTime();
+    const end = item.endsAt ? new Date(item.endsAt).getTime() : null;
     if (now < start) return "SCHEDULED";
-    if (now > end) return "EXPIRED";
+    if (end !== null && now > end) return "EXPIRED";
     return "LIVE";
   };
 
-  // Helper date defaults
+  // Helper date defaults (local YYYY-MM-DDTHH:mm for <input type="datetime-local">)
+  const toLocalDateTimeInput = (iso?: string | null): string => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const offsetMs = d.getTimezoneOffset() * 60_000;
+    return new Date(d.getTime() - offsetMs).toISOString().slice(0, 16);
+  };
+
   const getDefaultDates = () => {
     const now = new Date();
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     return {
-      startsAt: now.toISOString().slice(0, 16),
-      endsAt: in30Days.toISOString().slice(0, 16),
+      startsAt: toLocalDateTimeInput(now.toISOString()),
+      endsAt: toLocalDateTimeInput(in30Days.toISOString()),
     };
   };
 
@@ -244,8 +252,8 @@ export function OffersClientManager({
     setOfferMinCartRupees(o.minCartPaise ? Math.round(o.minCartPaise / 100) : 0);
     setOfferPromoteToBanner(Boolean(o.promotedBanner?.isActive || o.desktopImagePublicId));
     setOfferBannerImage(o.desktopImagePublicId || o.promotedBanner?.imageUrl || "");
-    setOfferStartsAt(new Date(o.startsAt).toISOString().slice(0, 16));
-    setOfferEndsAt(new Date(o.endsAt).toISOString().slice(0, 16));
+    setOfferStartsAt(toLocalDateTimeInput(o.startsAt));
+    setOfferEndsAt(toLocalDateTimeInput(o.endsAt));
     setOfferIsActive(o.isActive);
     setOfferCategoryIds(o.categoryIds || []);
     setOfferBrandIds(o.brandIds || []);
@@ -285,8 +293,8 @@ export function OffersClientManager({
     setComboDiscountPercent(c.discountPercent || 25);
     setComboPromoteToBanner(Boolean(c.imagePublicId));
     setComboBannerImage(c.imagePublicId || "");
-    setComboStartsAt(new Date(c.startsAt).toISOString().slice(0, 16));
-    setComboEndsAt(new Date(c.endsAt).toISOString().slice(0, 16));
+    setComboStartsAt(toLocalDateTimeInput(c.startsAt));
+    setComboEndsAt(toLocalDateTimeInput(c.endsAt));
     setComboIsActive(c.isActive);
     setComboItems(
       c.items.map((it) => ({
@@ -328,8 +336,8 @@ export function OffersClientManager({
     setCouponMinCartRupees(c.minCartPaise ? Math.round(c.minCartPaise / 100) : 0);
     setCouponMaxUses(c.maxUses || 1000);
     setCouponMaxUsesPerUser(c.maxUsesPerUser || 1);
-    setCouponStartsAt(new Date(c.startsAt).toISOString().slice(0, 16));
-    setCouponEndsAt(new Date(c.endsAt).toISOString().slice(0, 16));
+    setCouponStartsAt(toLocalDateTimeInput(c.startsAt));
+    setCouponEndsAt(toLocalDateTimeInput(c.endsAt));
     setCouponIsActive(c.isActive);
     setCouponModalOpen(true);
   };
@@ -458,8 +466,8 @@ export function OffersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to update offer");
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to update offer");
         setOffers((prev) => prev.map((o) => (o.id === editingOffer.id ? { ...o, ...json.data.offer } : o)));
         toast({ title: "Offer updated successfully", variant: "success" });
       } else {
@@ -468,8 +476,8 @@ export function OffersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to create offer");
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to create offer");
         setOffers((prev) => [json.data.offer, ...prev]);
         toast({ title: "Offer created successfully", variant: "success" });
       }
@@ -499,7 +507,7 @@ export function OffersClientManager({
           quantity: it.quantity,
         })),
         startsAt: new Date(comboStartsAt).toISOString(),
-        endsAt: new Date(comboEndsAt).toISOString(),
+        endsAt: comboEndsAt ? new Date(comboEndsAt).toISOString() : null,
         isActive: comboIsActive,
         promoteToBanner: comboPromoteToBanner,
         bannerDesktopImage: comboBannerImage || null,
@@ -511,8 +519,8 @@ export function OffersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to update combo");
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to update combo");
         setCombos((prev) => prev.map((c) => (c.id === editingCombo.id ? { ...c, ...json.data.combo } : c)));
         toast({ title: "Combo bundle updated", variant: "success" });
       } else {
@@ -521,8 +529,8 @@ export function OffersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to create combo");
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to create combo");
         setCombos((prev) => [json.data.combo, ...prev]);
         toast({ title: "Combo bundle created", variant: "success" });
       }
@@ -550,7 +558,7 @@ export function OffersClientManager({
         maxUses: couponMaxUses ? Number(couponMaxUses) : null,
         maxUsesPerUser: Number(couponMaxUsesPerUser) || 1,
         startsAt: new Date(couponStartsAt).toISOString(),
-        endsAt: new Date(couponEndsAt).toISOString(),
+        endsAt: couponEndsAt ? new Date(couponEndsAt).toISOString() : null,
         isActive: couponIsActive,
       };
 
@@ -560,8 +568,8 @@ export function OffersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to update coupon");
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to update coupon");
         setCoupons((prev) => prev.map((c) => (c.id === editingCoupon.id ? { ...c, ...json.data.coupon } : c)));
         toast({ title: "Coupon updated", variant: "success" });
       } else {
@@ -570,8 +578,8 @@ export function OffersClientManager({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Failed to create coupon");
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error?.message || "Failed to create coupon");
         setCoupons((prev) => [json.data.coupon, ...prev]);
         toast({ title: "Coupon created", variant: "success" });
       }
@@ -845,7 +853,9 @@ export function OffersClientManager({
                       </td>
                       <td className="py-3.5 px-4 text-muted text-[11px]">
                         <div>{new Date(o.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
-                        <div className="text-[10px]">to {new Date(o.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
+                        <div className="text-[10px]">
+                          {o.endsAt ? `to ${new Date(o.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}` : "Ongoing"}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <StatusBadge status={status} />
@@ -945,7 +955,9 @@ export function OffersClientManager({
                       </td>
                       <td className="py-3.5 px-4 text-muted text-[11px]">
                         <div>{new Date(c.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
-                        <div className="text-[10px]">to {new Date(c.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
+                        <div className="text-[10px]">
+                          {c.endsAt ? `to ${new Date(c.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}` : "Ongoing"}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <StatusBadge status={status} />
@@ -1037,7 +1049,9 @@ export function OffersClientManager({
                       </td>
                       <td className="py-3.5 px-4 text-muted text-[11px]">
                         <div>{new Date(c.startsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
-                        <div className="text-[10px]">to {new Date(c.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</div>
+                        <div className="text-[10px]">
+                          {c.endsAt ? `to ${new Date(c.endsAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}` : "Ongoing"}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <StatusBadge status={status} />
@@ -1388,17 +1402,24 @@ export function OffersClientManager({
               <div>
                 <label className="block text-xs font-semibold text-ink">Bundle Items (Minimum 2 products) *</label>
                 <div className="mt-1 space-y-2 max-h-48 overflow-y-auto rounded border border-line bg-page p-2">
-                  {comboItems.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-2 border-b border-line pb-2 last:border-none">
+                  {comboItems.map((item, idx) => {
+                    const selectedProd = products.find((p) => p.id === item.productId);
+                    return (
+                    <div key={idx} className="flex flex-wrap items-center gap-2 border-b border-line pb-2 last:border-none">
                       <select
                         value={item.productId}
                         onChange={(e) => {
                           const newProdId = e.target.value;
+                          const nextProd = products.find((p) => p.id === newProdId);
                           setComboItems((prev) =>
-                            prev.map((it, i) => (i === idx ? { ...it, productId: newProdId } : it)),
+                            prev.map((it, i) =>
+                              i === idx
+                                ? { ...it, productId: newProdId, variantId: nextProd?.variants[0]?.id || null }
+                                : it,
+                            ),
                           );
                         }}
-                        className="flex-1 rounded border border-line bg-surface px-2 py-1 text-xs text-ink"
+                        className="min-w-[160px] flex-1 rounded border border-line bg-surface px-2 py-1 text-xs text-ink"
                       >
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -1406,6 +1427,26 @@ export function OffersClientManager({
                           </option>
                         ))}
                       </select>
+
+                      {selectedProd && selectedProd.variants.length > 0 && (
+                        <select
+                          value={item.variantId || ""}
+                          onChange={(e) => {
+                            const nextVarId = e.target.value || null;
+                            setComboItems((prev) =>
+                              prev.map((it, i) => (i === idx ? { ...it, variantId: nextVarId } : it)),
+                            );
+                          }}
+                          className="w-36 rounded border border-line bg-surface px-2 py-1 text-xs text-ink"
+                        >
+                          <option value="">Default Variant</option>
+                          {selectedProd.variants.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {[v.size, v.colorName].filter(Boolean).join(" / ") || v.sku}
+                            </option>
+                          ))}
+                        </select>
+                      )}
 
                       <input
                         type="number"
@@ -1431,7 +1472,8 @@ export function OffersClientManager({
                         </button>
                       )}
                     </div>
-                  ))}
+                  );
+                  })}
 
                   <button
                     type="button"
@@ -1440,7 +1482,11 @@ export function OffersClientManager({
                       if (firstProduct) {
                         setComboItems((prev) => [
                           ...prev,
-                          { productId: firstProduct.id, variantId: null, quantity: 1 },
+                          {
+                            productId: firstProduct.id,
+                            variantId: firstProduct.variants[0]?.id || null,
+                            quantity: 1,
+                          },
                         ]);
                       }
                     }}

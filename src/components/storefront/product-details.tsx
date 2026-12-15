@@ -64,12 +64,12 @@ export type ProductDetailData = {
 export function ProductDetails({ product }: { product: ProductDetailData }) {
   const router = useRouter();
   const { toast } = useToast();
-  const { addItem, startBuyNow, setIsCartOpen } = useCart();
+  const { addItem, items, startBuyNow, setIsCartOpen } = useCart();
 
-  // Active state
+  // Active state: prefer first in-stock variant
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0);
   const [selectedVariantId, setSelectedVariantId] = React.useState(
-    product.variants[0]?.id || "",
+    product.variants.find((v) => v.inStock)?.id || product.variants[0]?.id || "",
   );
 
   // Delivery check state
@@ -155,6 +155,15 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
   const handleAddToCart = () => {
     const payload = buildCartPayload();
     if (!payload) return;
+    const existingQty = items.find((i) => i.id === payload.id)?.quantity ?? 0;
+    if (existingQty >= payload.maxStock) {
+      toast({
+        title: "Maximum stock reached",
+        description: `Only ${payload.maxStock} unit${payload.maxStock === 1 ? "" : "s"} available for this variant.`,
+        variant: "info",
+      });
+      return;
+    }
     addItem(payload);
     toast({
       title: "Added to bag",
@@ -173,10 +182,10 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
 
   const handleCheckPincode = (e: React.FormEvent) => {
     e.preventDefault();
-    if (/^\d{6}$/.test(pincode.trim())) {
+    if (/^[1-8][0-9]{5}$/.test(pincode.trim())) {
       setDeliveryStatus(`Estimated delivery by ${getEstimatedDate(3)}`);
     } else {
-      setDeliveryStatus("Please enter a valid 6-digit PIN code.");
+      setDeliveryStatus("Please enter a valid 6-digit Indian PIN code.");
     }
   };
 
@@ -386,6 +395,12 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
             <div className="flex flex-wrap gap-2">
               {availableSizes.map((sz) => {
                 const isSelected = selectedVariant?.size === sz;
+                const sizeHasStock = product.variants.some(
+                  (v) =>
+                    v.size === sz &&
+                    (!selectedVariant?.colorName || v.colorName === selectedVariant.colorName) &&
+                    v.inStock,
+                );
                 return (
                   <button
                     key={sz}
@@ -396,6 +411,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
                       isSelected
                         ? "border-gold bg-primary text-ink shadow-xs"
                         : "border-line bg-surface hover:border-gold text-ink",
+                      !sizeHasStock && "opacity-50 line-through",
                     )}
                   >
                     {sz}
@@ -450,7 +466,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
             </button>
           </form>
           {deliveryStatus ? (
-            <p className={cn("mt-2 text-xs font-semibold", deliveryStatus.includes("Delivery") ? "text-success" : "text-danger")}>
+            <p className={cn("mt-2 text-xs font-semibold", deliveryStatus.startsWith("Estimated delivery") ? "text-success" : "text-danger")}>
               {deliveryStatus}
             </p>
           ) : (
@@ -512,7 +528,7 @@ export function ProductDetails({ product }: { product: ProductDetailData }) {
       </div>
 
       {/* Mobile Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 backdrop-blur-md px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:hidden pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 left-0 right-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 backdrop-blur-md px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
           disabled={!inStock}

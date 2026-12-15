@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { requireAdminPage } from "@/lib/auth/session";
 import { getAdminProduct } from "@/lib/catalog/admin";
 import { ProductForm } from "@/components/admin/product-form";
 
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export default async function EditProductPage({ params }: Props) {
+  await requireAdminPage("catalog.manage");
   const { id } = await params;
   const [product, categories, brands] = await Promise.all([
     getAdminProduct(id),

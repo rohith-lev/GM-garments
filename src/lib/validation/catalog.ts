@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSafeImageRef, isSafeLinkUrl } from "@/lib/security/redirect";
 
 const slugInput = z
   .string()
@@ -15,6 +16,12 @@ const nullableText = (max: number) =>
     .nullish()
     .transform((value) => (value === "" || value === null ? null : value));
 
+const nullableSafeImageRef = (max: number) =>
+  nullableText(max).refine((val) => !val || isSafeImageRef(val), "Invalid image reference.");
+
+const nullableSafeLinkUrl = (max: number) =>
+  nullableText(max).refine((val) => !val || isSafeLinkUrl(val), "Use a valid /path or https:// URL.");
+
 export const categoryCreateSchema = z.object({
   name: z.string().trim().min(2, "Enter a category name.").max(120),
   slug: slugInput.optional(),
@@ -24,9 +31,9 @@ export const categoryCreateSchema = z.object({
   position: z.coerce.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
   showInNav: z.boolean().default(true),
-  imagePublicId: nullableText(200),
-  promoImagePublicId: nullableText(200),
-  promoLinkUrl: nullableText(300),
+  imagePublicId: nullableSafeImageRef(200),
+  promoImagePublicId: nullableSafeImageRef(200),
+  promoLinkUrl: nullableSafeLinkUrl(300),
   metaTitle: nullableText(160),
   metaDescription: nullableText(320),
 });
@@ -37,7 +44,7 @@ export const brandCreateSchema = z.object({
   name: z.string().trim().min(1, "Enter a brand name.").max(120),
   slug: slugInput.optional(),
   description: nullableText(2000),
-  logoPublicId: nullableText(200),
+  logoPublicId: nullableSafeImageRef(200),
   position: z.coerce.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
 });
@@ -50,7 +57,12 @@ const colorHex = z
   .regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour.");
 
 export const productImageInputSchema = z.object({
-  publicId: z.string().trim().min(1).max(300),
+  publicId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .refine(isSafeImageRef, "Invalid image reference."),
   format: z.string().trim().min(1).max(10).default("webp"),
   width: z.coerce.number().int().min(1).max(8000),
   height: z.coerce.number().int().min(1).max(8000),
@@ -70,6 +82,12 @@ export const variantInputSchema = z.object({
     .max(64)
     .regex(/^[A-Z0-9-]*$/, "SKU may only contain letters, numbers and hyphens.")
     .optional(),
+  barcode: nullableText(64)
+    .refine(
+      (v) => !v || /^[A-Za-z0-9_-]+$/.test(v),
+      "Barcode may only contain letters, numbers, underscores and hyphens.",
+    )
+    .optional(),
   size: nullableText(30),
   sizeOrder: z.coerce.number().int().min(0).max(999).default(0),
   colorName: nullableText(40),
@@ -79,6 +97,8 @@ export const variantInputSchema = z.object({
   isActive: z.boolean().default(true),
   position: z.coerce.number().int().min(0).max(999).default(0),
   weightGrams: z.coerce.number().int().min(0).max(100_000).nullish(),
+  rackLocation: nullableText(60).optional(),
+  sectionId: nullableText(60).optional(),
   onHand: z.coerce.number().int().min(0).max(1_000_000).default(0),
   lowStockThreshold: z.coerce.number().int().min(0).max(10_000).default(5),
 });
@@ -175,6 +195,8 @@ export const productListQuerySchema = z.object({
   tag: csv,
   minPrice: z.coerce.number().int().min(0).optional(),
   maxPrice: z.coerce.number().int().min(0).optional(),
+  rating: z.coerce.number().min(0).max(5).optional(),
+  discount: z.coerce.number().int().min(0).max(99).optional(),
   inStock: z
     .enum(["true", "false"])
     .optional()

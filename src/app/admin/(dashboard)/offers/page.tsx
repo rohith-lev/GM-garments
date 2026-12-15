@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { OffersClientManager } from "@/components/admin/offers-client-manager";
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminOffersPage() {
+  await requireAdminPage("offers.view");
   const [offers, combos, coupons, categories, brands, sampleProducts] = await Promise.all([
     prisma.offer.findMany({
       include: {
@@ -58,34 +60,54 @@ export default async function AdminOffersPage() {
     }),
   ]);
 
-  const serializedOffers = offers.map((o) => ({
-    ...o,
-    startsAt: o.startsAt.toISOString(),
-    endsAt: o.endsAt ? o.endsAt.toISOString() : "",
-    categoryIds: o.categories.map((c) => c.categoryId),
-    brandIds: o.brands.map((b) => b.brandId),
-    productIds: o.products.map((p) => p.productId),
-  }));
+  const heroBanners = await prisma.banner.findMany({
+    where: { placement: "HOME_HERO", linkUrl: { startsWith: "/offers/" } },
+    select: { id: true, isActive: true, desktopImagePublicId: true, linkUrl: true },
+  });
+  const bannerByLink = new Map(heroBanners.map((b) => [b.linkUrl, b]));
 
-  const serializedCombos = combos.map((c) => ({
-    ...c,
-    startsAt: c.startsAt.toISOString(),
-    endsAt: c.endsAt ? c.endsAt.toISOString() : "",
-    items: c.items.map((item) => ({
-      id: item.id,
-      productId: item.productId,
-      variantId: item.variantId,
-      quantity: item.quantity,
-      productName: item.product.name,
-      variantLabel: item.variant ? `${item.variant.size || "Std"} - ${item.variant.colorName || "Default"}` : "Any Variant",
-      pricePaise: item.variant ? item.variant.pricePaise : item.product.minPricePaise,
-    })),
-  }));
+  const serializedOffers = offers.map((o) => {
+    const b = bannerByLink.get(`/offers/${o.slug}`);
+    return {
+      ...o,
+      startsAt: o.startsAt.toISOString(),
+      endsAt: o.endsAt ? o.endsAt.toISOString() : null,
+      categoryIds: o.categories.map((c) => c.categoryId),
+      brandIds: o.brands.map((b2) => b2.brandId),
+      productIds: o.products.map((p) => p.productId),
+      promotedBanner: b
+        ? { id: b.id, isActive: b.isActive, imageUrl: b.desktopImagePublicId }
+        : null,
+    };
+  });
+
+  const serializedCombos = combos.map((c) => {
+    const b = bannerByLink.get(`/offers/${c.slug}`);
+    return {
+      ...c,
+      startsAt: c.startsAt.toISOString(),
+      endsAt: c.endsAt ? c.endsAt.toISOString() : null,
+      items: c.items.map((item) => ({
+        id: item.id,
+        productId: item.productId,
+        variantId: item.variantId,
+        quantity: item.quantity,
+        productName: item.product.name,
+        variantLabel: item.variant
+          ? `${item.variant.size || "Std"} - ${item.variant.colorName || "Default"}`
+          : "Any Variant",
+        pricePaise: item.variant ? item.variant.pricePaise : item.product.minPricePaise,
+      })),
+      promotedBanner: b
+        ? { id: b.id, isActive: b.isActive, imageUrl: b.desktopImagePublicId }
+        : null,
+    };
+  });
 
   const serializedCoupons = coupons.map((c) => ({
     ...c,
     startsAt: c.startsAt.toISOString(),
-    endsAt: c.endsAt ? c.endsAt.toISOString() : "",
+    endsAt: c.endsAt ? c.endsAt.toISOString() : null,
   }));
 
   return (

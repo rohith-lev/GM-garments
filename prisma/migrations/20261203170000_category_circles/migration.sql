@@ -21,3 +21,4 @@ CREATE INDEX "CategoryCircle_isActive_position_idx" ON "CategoryCircle"("isActiv
 
 -- CreateIndex
 CREATE INDEX "CategoryCircle_priority_position_idx" ON "CategoryCircle"("priority", "position");
+

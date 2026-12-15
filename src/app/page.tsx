@@ -1,9 +1,6 @@
 import Link from "next/link";
 import { ShieldCheck, Receipt, Sparkles, ArrowRight } from "lucide-react";
 
-import { prisma } from "@/lib/db";
-import { getCategoryTree, listStorefrontProducts } from "@/lib/catalog/queries";
-import { productListQuerySchema } from "@/lib/validation/catalog";
 import { type ProductCardDto } from "@/lib/catalog/serializers";
 import { StorefrontHeader } from "@/components/layout/storefront-header";
 import { StorefrontFooter } from "@/components/layout/storefront-footer";
@@ -11,10 +8,12 @@ import { CategoryBar } from "@/components/layout/category-bar";
 import { CategoryCircles } from "@/components/storefront/category-circles";
 import { HeroCarousel } from "@/components/storefront/hero-carousel";
 import { DealsStrip } from "@/components/storefront/deals-strip";
-import { categoryCirclesService } from "@/lib/catalog/category-circles-service";
 import { ProductCard, ProductRow, type ProductCardData } from "@/components/ui/product-card";
 import { HomeCombosStrip } from "@/components/storefront/home-combos-strip";
-import { imageUrl } from "@/lib/catalog/media";
+import { getCachedHomeData } from "@/lib/catalog/storefront-cache";
+import { appUrl } from "@/lib/env";
+import { STORE_POLICY_INFO } from "@/lib/config/policies";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
@@ -36,90 +35,75 @@ function mapDtoToCardData(dto: ProductCardDto): ProductCardData {
 }
 
 export default async function HomePage() {
-  // 1. Fetch active banners from real DB
-  const banners = await prisma.banner.findMany({
-    where: { isActive: true },
-    orderBy: { position: "asc" },
-  });
+  const {
+    banners,
+    categoryCircles,
+    categoryTree,
+    trendingItems,
+    activewearItems,
+    menItems,
+    womenItems,
+    footwearItems,
+    bagsItems,
+    homeCombos,
+  } = await getCachedHomeData();
 
-  // 1b. Fetch live category circles from DB (with fallback to default Flipkart-style list)
-  const categoryCircles = await categoryCirclesService.findMany({ isActive: true });
+  const trendingCards = trendingItems.map(mapDtoToCardData);
+  const activewearCards = activewearItems.map(mapDtoToCardData);
+  const menCards = menItems.map(mapDtoToCardData);
+  const womenCards = womenItems.map(mapDtoToCardData);
+  const footwearCards = footwearItems.map(mapDtoToCardData);
+  const bagsCards = bagsItems.map(mapDtoToCardData);
 
-  // 2. Fetch category tree from real DB
-  const categoryTree = await getCategoryTree();
-
-  // 3. Fetch real product groups and live combo bundles from real DB
-  const [
-    trendingRes,
-    activewearRes,
-    menRes,
-    womenRes,
-    footwearRes,
-    bagsRes,
-    rawCombos,
-  ] = await Promise.all([
-    listStorefrontProducts(productListQuerySchema.parse({ sort: "popular", perPage: "10" })),
-    listStorefrontProducts(productListQuerySchema.parse({ category: "activewear-fitness", perPage: "6" })),
-    listStorefrontProducts(productListQuerySchema.parse({ category: "men", perPage: "6" })),
-    listStorefrontProducts(productListQuerySchema.parse({ category: "women", perPage: "6" })),
-    listStorefrontProducts(productListQuerySchema.parse({ category: "footwear", perPage: "6" })),
-    listStorefrontProducts(productListQuerySchema.parse({ category: "bags-luggage", perPage: "6" })),
-    prisma.comboOffer.findMany({
-      where: { isActive: true },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                minPricePaise: true,
-                maxMrpPaise: true,
-                images: { take: 1, select: { publicId: true, altText: true } },
-              },
-            },
-            variant: {
-              select: { id: true, size: true, colorName: true, sku: true, pricePaise: true },
-            },
-          },
+  const orgJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ClothingStore",
+        name: STORE_POLICY_INFO.legalName,
+        url: appUrl.origin,
+        logo: `${appUrl.origin}/brand/gm-official-lockup.png`,
+        telephone: STORE_POLICY_INFO.phone,
+        email: STORE_POLICY_INFO.email,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: STORE_POLICY_INFO.address,
+          addressLocality: "Tirupur",
+          addressRegion: "Tamil Nadu",
+          postalCode: "641604",
+          addressCountry: "IN",
+        },
+        areaServed: [
+          "Tirupur",
+          "Coimbatore",
+          "Erode",
+          "Salem",
+          "Madurai",
+          "Trichy",
+          "Chennai",
+          "Tamil Nadu",
+          "India",
+        ],
+      },
+      {
+        "@type": "WebSite",
+        name: "GM Garments",
+        url: appUrl.origin,
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${appUrl.origin}/products?q={search_term_string}`,
+          "query-input": "required name=search_term_string",
         },
       },
-      take: 4,
-      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
-    }),
-  ]);
-
-  const trendingCards = trendingRes.items.map(mapDtoToCardData);
-  const activewearCards = activewearRes.items.map(mapDtoToCardData);
-  const menCards = menRes.items.map(mapDtoToCardData);
-  const womenCards = womenRes.items.map(mapDtoToCardData);
-  const footwearCards = footwearRes.items.map(mapDtoToCardData);
-  const bagsCards = bagsRes.items.map(mapDtoToCardData);
-
-  const homeCombos = rawCombos.map((c) => ({
-    id: c.id,
-    title: c.title,
-    slug: c.slug,
-    description: c.description,
-    comboPricePaise: c.comboPricePaise,
-    discountPercent: c.discountPercent,
-    items: c.items.map((it) => ({
-      id: it.id,
-      productId: it.productId,
-      variantId: it.variantId || (it.variant ? it.variant.id : it.productId),
-      quantity: it.quantity,
-      productName: it.product.name,
-      variantLabel: it.variant ? `${it.variant.size || "M"} • ${it.variant.colorName || "Pure"}` : "Standard",
-      pricePaise: it.variant ? it.variant.pricePaise : it.product.minPricePaise,
-      mrpPaise: it.product.maxMrpPaise,
-      imageUrl: imageUrl(it.product.images[0]?.publicId, 240),
-      sku: it.variant?.sku || `SKU-${it.productId.slice(0, 8)}`,
-    })),
-  }));
+    ],
+  };
 
   return (
     <div className="min-h-screen bg-page flex flex-col w-full max-w-full overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }}
+      />
       {/* 1. Flipkart Solid Black Header */}
       <StorefrontHeader />
 
@@ -152,8 +136,8 @@ export default async function HomePage() {
                 <Receipt className="size-4.5 text-gold-dark" />
               </div>
               <div>
-                <p className="font-bold text-charcoal">GST-Inclusive Invoices</p>
-                <p className="text-[11px] text-muted">Transparent pricing guaranteed</p>
+                <p className="font-bold text-charcoal">GST-Compliant Invoices</p>
+                <p className="text-[11px] text-muted">Transparent tax breakdown at checkout</p>
               </div>
             </div>
           </div>

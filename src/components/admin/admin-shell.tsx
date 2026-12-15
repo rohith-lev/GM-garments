@@ -23,6 +23,8 @@ import {
   Boxes,
   Users,
   MessageSquare,
+  Layers,
+  BarChart3,
 } from "lucide-react";
 
 import { AdminOrderAlert } from "@/components/admin/admin-order-alert";
@@ -48,6 +50,8 @@ const baseNav = [
   { href: "/admin/category-circles", label: "Category Circles", icon: CircleDot },
   { href: "/admin/offers", label: "Offers & Combos", icon: Tag },
   { href: "/admin/campaigns", label: "SMS Campaigns", icon: MessageSquare },
+  { href: "/admin/sections", label: "Sections & Counters", icon: Layers },
+  { href: "/admin/reports", label: "Sales & GST Reports", icon: BarChart3 },
   { href: "/", label: "View Storefront", icon: Store },
 ];
 

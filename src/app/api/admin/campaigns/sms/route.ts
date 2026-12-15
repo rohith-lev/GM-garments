@@ -21,7 +21,7 @@ const sendCampaignSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    await requireAdminActor(request, "offers.view");
+    await requireAdminActor(request, "customers.view");
 
     const logs = await prisma.notification.findMany({
       where: { channel: "SMS", type: "SMS_CAMPAIGN" },
@@ -157,6 +157,7 @@ export async function POST(request: NextRequest) {
                 numbers: cleanPhone,
               }),
               cache: "no-store",
+              signal: AbortSignal.timeout(10_000),
             });
             const data = await response.json();
             if (data.return) {
@@ -210,6 +211,7 @@ export async function POST(request: NextRequest) {
                 numbers,
               }),
               cache: "no-store",
+              signal: AbortSignal.timeout(10_000),
             });
             const data = await response.json();
             if (data.return) {

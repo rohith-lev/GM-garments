@@ -23,13 +23,11 @@ export async function POST(request: NextRequest) {
 
     const meta = requestMeta(request);
 
-    if (meta.ipHash) {
-      await consumeRateLimit({
-        key: `admin:login:ip:${meta.ipHash}`,
-        limit: 15,
-        windowSeconds: 15 * 60,
-      });
-    }
+    await consumeRateLimit({
+      key: `admin:login:ip:${meta.rateLimitKey}`,
+      limit: 15,
+      windowSeconds: 15 * 60,
+    });
 
     await consumeRateLimit({
       key: `admin:login:email:${parsed.data.email}`,

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { imageUrl } from "@/lib/catalog/media";
 
 /**
  * Search stays behind this interface so Meilisearch (or any other engine) can
@@ -36,7 +37,11 @@ export const postgresSearch: SearchAdapter = {
     const rows = await prisma.$queryRaw<{ id: string }[]>`
       SELECT p."id"
       FROM "Product" p
+      INNER JOIN "Category" c ON p."categoryId" = c."id"
       WHERE p."status" = 'PUBLISHED'
+        AND p."isDeleted" = false
+        AND c."isActive" = true
+        AND c."isDeleted" = false
         AND (
           p."searchVector" @@ websearch_to_tsquery('simple', ${term})
           OR p."name" ILIKE ${like}
@@ -81,12 +86,14 @@ export const postgresSearch: SearchAdapter = {
         LEFT JOIN "Brand" b ON p."brandId" = b."id"
         WHERE p."status" = 'PUBLISHED'
           AND p."isDeleted" = false
+          AND c."isActive" = true
+          AND c."isDeleted" = false
           AND (p."name" ILIKE ${like} OR similarity(p."name", ${term}) > 0.2)
         ORDER BY similarity(p."name", ${term}) DESC, p."soldCount" DESC
         LIMIT 6
       `,
       prisma.category.findMany({
-        where: { isActive: true, name: { contains: term, mode: "insensitive" } },
+        where: { isActive: true, isDeleted: false, name: { contains: term, mode: "insensitive" } },
         select: { name: true, slug: true },
         orderBy: { position: "asc" },
         take: 4,
@@ -108,7 +115,7 @@ export const postgresSearch: SearchAdapter = {
         categoryName: product.categoryName,
         categorySlug: product.categorySlug,
         minPricePaise: Number(product.minPricePaise ?? 0),
-        imageUrl: product.publicId ?? null,
+        imageUrl: product.publicId ? imageUrl(product.publicId, 160) : null,
       })),
       categories,
       brands,
