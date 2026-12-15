@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { hasPermission } from "@/lib/auth/permissions";
+import { getSmsOtpEnabled } from "@/lib/auth/otp-settings";
 import { requireAdminPage } from "@/lib/auth/session";
+import { env } from "@/lib/env";
 import { SectionsClientManager } from "@/components/admin/sections-client-manager";
 
 export const metadata: Metadata = {
@@ -14,7 +16,7 @@ export default async function AdminSectionsPage() {
   const session = await requireAdminPage("sections.manage");
   const canManageStaff = hasPermission(session.user.role, "roles.manage");
 
-  const [sections, terminals, actor, staff] = await Promise.all([
+  const [sections, terminals, actor, staff, smsOtpEnabled] = await Promise.all([
     prisma.storeSection.findMany({
       orderBy: { name: "asc" },
       include: {
@@ -49,6 +51,7 @@ export default async function AdminSectionsPage() {
           },
         })
       : Promise.resolve([]),
+    canManageStaff ? getSmsOtpEnabled() : Promise.resolve(true),
   ]);
 
   return (
@@ -57,6 +60,8 @@ export default async function AdminSectionsPage() {
       initialTerminals={terminals}
       hasOverridePin={Boolean(actor?.overridePinHash)}
       canManageStaff={canManageStaff}
+      initialSmsOtpEnabled={smsOtpEnabled}
+      fast2SmsConfigured={Boolean(env.FAST2SMS_API_KEY?.trim())}
       currentUserId={session.user.id}
       posUrl={process.env.NEXT_PUBLIC_POS_URL || "http://localhost:3001"}
       initialStaff={staff.map((s) => ({

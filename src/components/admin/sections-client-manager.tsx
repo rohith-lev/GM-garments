@@ -14,6 +14,7 @@ import {
   Users,
   ExternalLink,
   Shield,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -55,6 +56,8 @@ interface Props {
   initialTerminals: TerminalRow[];
   hasOverridePin: boolean;
   canManageStaff: boolean;
+  initialSmsOtpEnabled?: boolean;
+  fast2SmsConfigured?: boolean;
   currentUserId: string;
   posUrl: string;
   initialStaff: StaffRow[];
@@ -65,6 +68,8 @@ export function SectionsClientManager({
   initialTerminals,
   hasOverridePin,
   canManageStaff,
+  initialSmsOtpEnabled = true,
+  fast2SmsConfigured = false,
   currentUserId,
   posUrl,
   initialStaff,
@@ -74,6 +79,8 @@ export function SectionsClientManager({
   const [terminals, setTerminals] = React.useState<TerminalRow[]>(initialTerminals);
   const [staff, setStaff] = React.useState<StaffRow[]>(initialStaff);
   const [pinConfigured, setPinConfigured] = React.useState(hasOverridePin);
+  const [smsOtpEnabled, setSmsOtpEnabled] = React.useState(initialSmsOtpEnabled);
+  const [savingOtpToggle, setSavingOtpToggle] = React.useState(false);
 
   // New Section form
   const [secName, setSecName] = React.useState("");
@@ -966,6 +973,75 @@ export function SectionsClientManager({
           </form>
         </div>
       </section>
+
+      {canManageStaff && (
+        <section className="rounded-xl border border-line bg-card p-5 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <MessageSquare className="size-4 text-gold-dark" />
+                <h2 className="text-sm font-bold text-ink">Customer SMS OTP Login (Storefront)</h2>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    smsOtpEnabled
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {smsOtpEnabled ? "Active" : "Paused"}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                Toggle Fast2SMS OTP dispatch for customer logins without restarting the server.{" "}
+                {fast2SmsConfigured
+                  ? "Fast2SMS API key is configured."
+                  : "Warning: FAST2SMS_API_KEY is not set in server .env."}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={smsOtpEnabled ? "outline" : "primary"}
+              disabled={savingOtpToggle}
+              onClick={async () => {
+                setSavingOtpToggle(true);
+                try {
+                  const res = await fetch("/api/admin/settings/otp", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ smsOtpEnabled: !smsOtpEnabled }),
+                  });
+                  const json = await res.json();
+                  if (!res.ok || !json.ok) {
+                    throw new Error(json.error?.message || "Failed to update SMS OTP setting.");
+                  }
+                  setSmsOtpEnabled(json.data.smsOtpEnabled);
+                  toast({
+                    title: json.data.smsOtpEnabled
+                      ? "Customer SMS OTP enabled"
+                      : "Customer SMS OTP paused",
+                    variant: "success",
+                  });
+                } catch (err: any) {
+                  toast({
+                    title: "Failed to update setting",
+                    description: err.message || "Could not update SMS OTP setting.",
+                    variant: "error",
+                  });
+                } finally {
+                  setSavingOtpToggle(false);
+                }
+              }}
+            >
+              {savingOtpToggle
+                ? "Updating..."
+                : smsOtpEnabled
+                  ? "Pause SMS OTP"
+                  : "Enable SMS OTP"}
+            </Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
