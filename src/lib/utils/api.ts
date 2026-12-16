@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 
 import { AppError, RateLimitError } from "@/lib/utils/errors";
@@ -59,6 +60,19 @@ export function handleApiError(error: unknown) {
       "VALIDATION_ERROR",
       "Please check the highlighted fields.",
       error.flatten().fieldErrors as Record<string, string[]>,
+    );
+  }
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    const target = Array.isArray(error.meta?.target)
+      ? error.meta.target.join(", ")
+      : typeof error.meta?.target === "string"
+        ? error.meta.target
+        : "field";
+    return apiFailure(
+      409,
+      "DUPLICATE_VALUE",
+      `A record with this ${target} already exists. Please use a unique value.`,
     );
   }
 

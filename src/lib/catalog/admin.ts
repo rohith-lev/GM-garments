@@ -384,7 +384,7 @@ export async function createProduct(input: ProductInput, actor: Actor) {
     if (!brand) throw new AppError(422, "INVALID_BRAND", "Choose an existing brand.");
   }
 
-  const slug = input.slug ?? (await uniqueSlug("product", input.name));
+  const slug = await uniqueSlug("product", input.slug || input.name);
 
   const product = await prisma.$transaction(async (tx) => {
     const created = await tx.product.create({
