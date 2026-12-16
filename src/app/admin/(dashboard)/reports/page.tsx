@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminReportsPage() {
-  await requireAdminPage("orders.view");
+  await requireAdminPage("payments.view");
 
   const start = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const orders = await prisma.order.findMany({

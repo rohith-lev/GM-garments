@@ -30,6 +30,7 @@ import {
 import { AdminOrderAlert } from "@/components/admin/admin-order-alert";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { hasPermission, type Permission } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils/cn";
 import type { Role } from "@prisma/client";
 
@@ -39,19 +40,26 @@ type AdminUser = {
   role: Role;
 };
 
-const baseNav = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/orders", label: "Orders", icon: Truck },
-  { href: "/admin/customers", label: "Customers", icon: Users },
-  { href: "/admin/inventory", label: "Inventory", icon: Boxes },
-  { href: "/admin/products", label: "Products", icon: ShoppingBag },
-  { href: "/admin/categories", label: "Categories", icon: FolderTree },
-  { href: "/admin/banners", label: "Hero Banners", icon: ImageIcon },
-  { href: "/admin/category-circles", label: "Category Circles", icon: CircleDot },
-  { href: "/admin/offers", label: "Offers & Combos", icon: Tag },
-  { href: "/admin/campaigns", label: "SMS Campaigns", icon: MessageSquare },
-  { href: "/admin/sections", label: "Sections & Counters", icon: Layers },
-  { href: "/admin/reports", label: "Sales & GST Reports", icon: BarChart3 },
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  permission?: Permission;
+};
+
+const baseNav: NavItem[] = [
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+  { href: "/admin/orders", label: "Orders", icon: Truck, permission: "orders.view" },
+  { href: "/admin/customers", label: "Customers", icon: Users, permission: "customers.view" },
+  { href: "/admin/inventory", label: "Inventory", icon: Boxes, permission: "inventory.manage" },
+  { href: "/admin/products", label: "Products", icon: ShoppingBag, permission: "products.manage" },
+  { href: "/admin/categories", label: "Categories", icon: FolderTree, permission: "catalog.manage" },
+  { href: "/admin/banners", label: "Hero Banners", icon: ImageIcon, permission: "catalog.manage" },
+  { href: "/admin/category-circles", label: "Category Circles", icon: CircleDot, permission: "catalog.manage" },
+  { href: "/admin/offers", label: "Offers & Combos", icon: Tag, permission: "offers.manage" },
+  { href: "/admin/campaigns", label: "SMS Campaigns", icon: MessageSquare, permission: "offers.manage" },
+  { href: "/admin/sections", label: "Sections & Counters", icon: Layers, permission: "sections.manage" },
+  { href: "/admin/reports", label: "Sales & GST Reports", icon: BarChart3, permission: "payments.view" },
   { href: "/", label: "View Storefront", icon: Store },
 ];
 
@@ -73,12 +81,12 @@ export function AdminShell({
 
   const nav = React.useMemo(
     () => [
-      ...baseNav,
+      ...baseNav.filter((item) => !item.permission || hasPermission(user.role, item.permission)),
       ...(designSystemEnabled
         ? [{ href: "/design-system", label: "Design system", icon: Palette }]
         : []),
     ],
-    [designSystemEnabled],
+    [designSystemEnabled, user.role],
   );
 
   async function signOut() {
