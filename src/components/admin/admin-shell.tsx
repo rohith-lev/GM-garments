@@ -237,6 +237,7 @@ export function AdminShell({
             </div>
 
             <div className="flex items-center gap-3">
+              <AdminOrderAlert />
               <Link
                 href="/"
                 target="_blank"
@@ -290,7 +291,6 @@ export function AdminShell({
           </div>
         </div>
       ) : null}
-      <AdminOrderAlert />
     </div>
   );
 }

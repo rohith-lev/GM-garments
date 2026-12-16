@@ -199,33 +199,31 @@ export function AdminOrderAlert() {
 
   return (
     <>
-      {/* Subtle Sound Status Pill (Bottom-Right) */}
-      <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={toggleMute}
-          title={muted ? "Unmute new order sound alerts" : "Mute new order sound alerts"}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink shadow-md hover:border-gold transition-colors cursor-pointer"
-        >
-          {muted ? (
-            <>
-              <VolumeX className="size-3.5 text-muted" />
-              <span className="text-muted">Order Sound Muted</span>
-            </>
-          ) : (
-            <>
-              <Volume2 className="size-3.5 text-green-600" />
-              <span>{audioUnlocked ? "Order Alerts Live" : "Tap to Enable Sound"}</span>
-            </>
-          )}
-        </button>
-      </div>
+      {/* Inline Header Sound Status Pill */}
+      <button
+        type="button"
+        onClick={toggleMute}
+        title={muted ? "Unmute new order sound alerts" : "Mute new order sound alerts"}
+        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/90 hover:bg-white/10 transition-colors cursor-pointer"
+      >
+        {muted ? (
+          <>
+            <VolumeX className="size-3.5 text-white/50" />
+            <span className="hidden md:inline text-white/60">Alerts Muted</span>
+          </>
+        ) : (
+          <>
+            <Volume2 className="size-3.5 text-emerald-400" />
+            <span className="hidden md:inline">{audioUnlocked ? "Order Alerts Live" : "Enable Sound"}</span>
+          </>
+        )}
+      </button>
 
-      {/* New Order Popup Notifications (Top-Right) */}
+      {/* New Order Popup Notifications (Top-Right below header) */}
       {alerts.length > 0 && (
         <div
           aria-live="assertive"
-          className="fixed top-4 right-4 z-50 flex w-[min(92vw,380px)] flex-col gap-3"
+          className="fixed top-16 right-4 z-50 flex w-[min(92vw,380px)] flex-col gap-3"
         >
           {alerts.map((order) => (
             <div
