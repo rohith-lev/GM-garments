@@ -107,6 +107,15 @@ export type ProductFormProps = {
   brands: BrandItem[];
 };
 
+function formatApiValidationError(errData: any, fallback: string): string {
+  const fields = errData?.error?.fields;
+  if (fields && typeof fields === "object") {
+    const firstMsg = Object.values(fields).flat().find((m) => typeof m === "string" && m.length > 0);
+    if (typeof firstMsg === "string") return firstMsg;
+  }
+  return errData?.error?.message || errData?.message || fallback;
+}
+
 export function ProductForm({ initialData, categories, brands }: ProductFormProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -680,8 +689,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
         });
 
         if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error?.message || errData.message || "Failed to create product");
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(formatApiValidationError(errData, "Failed to create product"));
         }
 
         const data = await res.json();
@@ -730,8 +739,8 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
         });
 
         if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error?.message || "Failed to update product");
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(formatApiValidationError(errData, "Failed to update product"));
         }
 
         // Update status if changed
@@ -783,7 +792,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
             });
             if (!res.ok) {
               const err = await res.json().catch(() => ({}));
-              throw new Error(err.error?.message || `Failed to update variant ${v.sku}`);
+              throw new Error(formatApiValidationError(err, `Failed to update variant ${v.sku}`));
             }
           } else {
             const res = await fetch(`/api/admin/products/${initialData.id}/variants`, {
@@ -793,7 +802,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
             });
             if (!res.ok) {
               const err = await res.json().catch(() => ({}));
-              throw new Error(err.error?.message || `Failed to create variant ${v.sku}`);
+              throw new Error(formatApiValidationError(err, `Failed to create variant ${v.sku}`));
             }
           }
         }

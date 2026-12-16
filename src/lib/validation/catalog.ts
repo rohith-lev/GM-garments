@@ -80,7 +80,7 @@ export const variantInputSchema = z.object({
     .trim()
     .toUpperCase()
     .max(64)
-    .regex(/^[A-Z0-9-]*$/, "SKU may only contain letters, numbers and hyphens.")
+    .regex(/^[A-Z0-9_-]*$/, "SKU may only contain letters, numbers, underscores and hyphens.")
     .optional(),
   barcode: nullableText(64)
     .refine(
