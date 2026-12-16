@@ -376,7 +376,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
     const mrp = last?.mrpRupees || quickMrp;
     const offer = last?.offerPercent ?? quickOffer;
     const newVariant: FormVariant = {
-      sku: slug ? `${slug}-${variants.length + 1}`.toUpperCase() : "",
+      sku: "",
       barcode: "",
       size: "L",
       colorName: last?.colorName || "Pure White",
@@ -658,14 +658,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
           isTrending,
           tags,
           variants: variants.map((v, i) => ({
-            sku:
-              v.sku.trim() ||
-              `${slug}-${v.size || "STD"}-${i + 1}`
-                .toUpperCase()
-                .replace(/[^A-Z0-9-]+/g, "-")
-                .replace(/-+/g, "-")
-                .replace(/^-|-$/g, "")
-                .slice(0, 64),
+            ...(v.sku.trim() ? { sku: v.sku.trim().toUpperCase() } : {}),
             barcode: v.barcode.trim() || null,
             size: v.size.trim() || null,
             sizeOrder: i,
@@ -761,14 +754,7 @@ export function ProductForm({ initialData, categories, brands }: ProductFormProp
         for (let i = 0; i < variants.length; i++) {
           const v = variants[i]!;
           const varPayload = {
-            sku:
-              v.sku.trim() ||
-              `${slug}-${v.size || "STD"}-${i + 1}`
-                .toUpperCase()
-                .replace(/[^A-Z0-9-]+/g, "-")
-                .replace(/-+/g, "-")
-                .replace(/^-|-$/g, "")
-                .slice(0, 64),
+            ...(v.sku.trim() ? { sku: v.sku.trim().toUpperCase() } : {}),
             barcode: v.barcode.trim() || null,
             size: v.size.trim() || null,
             sizeOrder: i,
