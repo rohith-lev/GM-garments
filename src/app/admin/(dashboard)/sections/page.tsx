@@ -54,6 +54,11 @@ export default async function AdminSectionsPage() {
     canManageStaff ? getSmsOtpEnabled() : Promise.resolve(true),
   ]);
 
+  const resolvedPosUrl =
+    process.env.NEXT_PUBLIC_POS_URL?.trim() ||
+    env.POS_ORIGIN?.split(",")[0]?.trim() ||
+    (process.env.NODE_ENV === "production" ? "https://pos.gmgarments.com" : "http://localhost:3001");
+
   return (
     <SectionsClientManager
       initialSections={sections}
@@ -63,7 +68,7 @@ export default async function AdminSectionsPage() {
       initialSmsOtpEnabled={smsOtpEnabled}
       fast2SmsConfigured={Boolean(env.FAST2SMS_API_KEY?.trim())}
       currentUserId={session.user.id}
-      posUrl={process.env.NEXT_PUBLIC_POS_URL || "http://localhost:3001"}
+      posUrl={resolvedPosUrl}
       initialStaff={staff.map((s) => ({
         id: s.id,
         name: s.name,
